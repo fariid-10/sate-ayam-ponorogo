@@ -28,7 +28,7 @@ export default function FloatingWhatsApp({
             <div className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-2xl bg-[#FFF8E7] p-1.5 flex items-center justify-center shadow-md shrink-0 border border-amber-300/40">
                 <Image
-                  src="/logo.png"
+                  src={content.logoUrl || "/logo.png"}
                   alt={`Logo ${content.storeName}`}
                   width={40}
                   height={40}

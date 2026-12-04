@@ -13,12 +13,16 @@ export default async function CustomerLayout({
   const { content, articles } = await getPublicWebsiteData();
   const hasArticles = articles.length > 0;
   const locations = content.locationsSection?.locations || [];
+  const rawLogo = content.logoUrl || "/logo.png";
+  const schemaLogo = /^https?:\/\//i.test(rawLogo)
+    ? rawLogo
+    : `https://sateayamponorogomasyudi.com${rawLogo.startsWith("/") ? rawLogo : `/${rawLogo}`}`;
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Restaurant",
     name: content.storeName,
-    image: "https://sateayamponorogomasyudi.com/logo.png",
+    image: schemaLogo,
     telephone: `+${content.whatsappNo.replace(/\D/g, "")}`,
     servesCuisine: "Indonesian",
     priceRange: "$$",
@@ -62,7 +66,14 @@ export default async function CustomerLayout({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FFFBF5] text-[#2A1508] selection:bg-amber-200 selection:text-amber-950">
+    <div className="customer-editorial flex min-h-screen flex-col bg-[#FFFBF5] text-[#2A1508] selection:bg-amber-200 selection:text-amber-950">
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,500;1,600&display=swap"
+      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

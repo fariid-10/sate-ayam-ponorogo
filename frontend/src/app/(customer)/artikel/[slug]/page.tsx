@@ -56,7 +56,7 @@ export default async function ArticleDetailPage({
             <span className="text-xs text-[#6B462C]">{publishedText}</span>
           </div>
 
-          <h1 className="text-2xl sm:text-4xl font-extrabold text-[#1C0D05] leading-tight">
+          <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-[#1C0D05] leading-tight">
             {article.judul}
           </h1>
           <p className="text-sm sm:text-base text-[#5C4232] mt-3 leading-relaxed">

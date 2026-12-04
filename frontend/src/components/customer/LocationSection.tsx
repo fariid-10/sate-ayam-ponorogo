@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DEFAULT_CMS_DATA, buildWhatsAppUrl } from "@/lib/cmsDefaults";
+import ScrollReveal from "@/components/customer/ScrollReveal";
 import type { LocationsSectionContent } from "@/types/tenant";
 
 interface LocationSectionProps {
@@ -47,17 +48,19 @@ export default function LocationSection({
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 md:px-10">
         {/* HEADER SECTION */}
-        <div className="text-center mb-12 sm:mb-16 max-w-2xl mx-auto">
-          <span className="text-[#8B3E13] text-xs sm:text-sm font-bold tracking-widest uppercase bg-[#F7E7CE] border border-[#E6C8A2] px-4 py-1.5 rounded-full inline-block shadow-sm">
-            {section.badge}
-          </span>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#1C0D05] mt-4 tracking-tight">
+        <ScrollReveal className="text-center mb-12 sm:mb-16 max-w-2xl mx-auto">
+          <div className="inline-flex items-center justify-center gap-3 text-[11px] sm:text-xs font-semibold tracking-[0.22em] uppercase text-[#8B3E13]">
+            <span className="w-7 h-px bg-[#B85B14]/60" />
+            <span>{section.badge}</span>
+            <span className="w-7 h-px bg-[#B85B14]/60" />
+          </div>
+          <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-[#1C0D05] mt-4 tracking-tight leading-tight">
             {section.heading}
           </h2>
-          <p className="text-[#6B462C] text-sm sm:text-base mt-3 leading-relaxed">
+          <p className="text-[#6B462C] text-sm sm:text-base mt-3.5 leading-relaxed">
             {section.subheading}
           </p>
-        </div>
+        </ScrollReveal>
 
         {/* GRID LOKASI */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
@@ -94,7 +97,7 @@ export default function LocationSection({
                     </div>
                   </div>
 
-                  <h3 className="text-xl sm:text-2xl font-extrabold text-[#1C0D05] mb-1">
+                  <h3 className="font-display text-xl sm:text-2xl font-bold text-[#1C0D05] mb-1">
                     {loc.title}
                   </h3>
                   <p className="text-[#8B3E13] text-xs font-bold mb-5 uppercase tracking-wider">
@@ -271,24 +274,26 @@ export default function LocationSection({
         </div>
 
         {/* TIPS BERKUNJUNG CALLOUT */}
-        <div className="bg-white border border-[#E6C8A2] rounded-3xl p-6 sm:p-8 text-center max-w-3xl mx-auto shadow-sm flex flex-col sm:flex-row items-center justify-between gap-5">
-          <div className="text-center sm:text-left">
-            <h4 className="text-base font-bold text-[#2A1508] mb-1">
-              {section.reservationTitle}
-            </h4>
-            <p className="text-xs sm:text-sm text-[#6B462C]">
-              {section.reservationDesc}
-            </p>
+        <ScrollReveal>
+          <div className="bg-gradient-to-r from-[#2A1508] to-[#1C0D05] border border-amber-500/25 rounded-[2rem] p-6 sm:p-9 max-w-4xl mx-auto shadow-xl flex flex-col sm:flex-row items-center justify-between gap-5 text-amber-50">
+            <div className="text-center sm:text-left">
+              <h4 className="font-display text-lg sm:text-xl font-bold text-white mb-1.5">
+                {section.reservationTitle}
+              </h4>
+              <p className="text-xs sm:text-sm text-amber-100/80 leading-relaxed max-w-xl">
+                {section.reservationDesc}
+              </p>
+            </div>
+            <a
+              href={buildWhatsAppUrl(whatsappNo, reservationMessage)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full sm:w-auto shrink-0 bg-gradient-to-r from-[#FFF8E7] to-[#F7E7CE] hover:from-white hover:to-[#FFF5EA] text-[#3D1E0B] text-xs sm:text-sm font-bold px-6 py-3 rounded-full transition-all shadow-md hover:-translate-y-0.5 text-center"
+            >
+              {section.reservationCtaLabel} &rarr;
+            </a>
           </div>
-          <a
-            href={buildWhatsAppUrl(whatsappNo, reservationMessage)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full sm:w-auto shrink-0 bg-[#FFF5EA] hover:bg-[#8B3E13] text-[#8B3E13] hover:text-white border border-[#F0D5B8] text-xs font-bold px-5 py-3 rounded-xl transition-all shadow-sm text-center"
-          >
-            {section.reservationCtaLabel} →
-          </a>
-        </div>
+        </ScrollReveal>
       </div>
     </section>
   );

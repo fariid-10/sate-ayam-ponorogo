@@ -51,7 +51,7 @@ export default function Footer({
 
           {/* NAVIGASI CEPAT */}
           <div>
-            <h3 className="text-base font-semibold text-amber-300 tracking-wider uppercase mb-5">
+            <h3 className="font-display text-lg font-bold text-amber-300 tracking-wide mb-5">
               Navigasi
             </h3>
             <ul className="space-y-3 text-sm">
@@ -73,7 +73,7 @@ export default function Footer({
 
           {/* JAM OPERASIONAL */}
           <div>
-            <h3 className="text-base font-semibold text-amber-300 tracking-wider uppercase mb-5">
+            <h3 className="font-display text-lg font-bold text-amber-300 tracking-wide mb-5">
               Jam Operasional
             </h3>
             <ul className="space-y-3 text-sm text-amber-100/80">
@@ -94,7 +94,7 @@ export default function Footer({
 
           {/* KONTAK */}
           <div>
-            <h3 className="text-base font-semibold text-amber-300 tracking-wider uppercase mb-5">
+            <h3 className="font-display text-lg font-bold text-amber-300 tracking-wide mb-5">
               Kontak
             </h3>
             <ul className="space-y-3 text-sm text-amber-100/80">
