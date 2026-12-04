@@ -3,16 +3,22 @@
 import { useState } from "react";
 import { cmsService } from "@/services/cmsService";
 import {
+  DEFAULT_CMS_DATA,
   buildGoogleMapsEmbedUrl,
   buildWhatsAppUrl,
   normalizeWhatsAppDigits,
 } from "@/lib/cmsDefaults";
 import { ApiError } from "@/services/apiClient";
 import type {
+  ArticlesSectionContent,
+  CateringPackageItem,
+  FooterOrderSectionContent,
+  IntroSectionContent,
   LandingCmsContent,
   LocationItemContent,
   MenuShowcaseCardItem,
   WebsiteArticle,
+  WhyUsFeatureItem,
 } from "@/types/tenant";
 import WebsiteArticlesManager from "@/components/admin/WebsiteArticlesManager";
 import ImageUploadField from "@/components/admin/ImageUploadField";
@@ -27,10 +33,99 @@ interface LandingEditorFormProps {
 
 type CmsTabKey =
   | "utama"
+  | "intro"
   | "lokasi"
   | "artikel"
   | "tentang"
   | "menu";
+
+type EditableLandingForm = Omit<
+  LandingCmsContent,
+  "id" | "storeId" | "updatedAt" | "introSection" | "articlesSection" | "footerOrderSection"
+> & {
+  introSection: IntroSectionContent;
+  articlesSection: ArticlesSectionContent;
+  footerOrderSection: FooterOrderSectionContent;
+};
+
+function toEditableFormState(source: LandingCmsContent): EditableLandingForm {
+  return {
+    storeName: source.storeName,
+    logoUrl: source.logoUrl || "/logo.png",
+    heroImageUrl: source.heroImageUrl || "/main-bg.jpg",
+    heroTagline: source.heroTagline,
+    heroTitle: source.heroTitle,
+    heroTitleHighlight: source.heroTitleHighlight,
+    heroDesc: source.heroDesc,
+    heroPrimaryCtaLabel: source.heroPrimaryCtaLabel,
+    heroSecondaryCtaLabel: source.heroSecondaryCtaLabel,
+    heroHighlights:
+      source.heroHighlights?.length > 0
+        ? source.heroHighlights
+        : DEFAULT_CMS_DATA.heroHighlights,
+    whatsappNo: source.whatsappNo,
+    whatsappDisplay: source.whatsappDisplay,
+    whatsappDefaultMessage: source.whatsappDefaultMessage,
+    whatsappReservationMessage: source.whatsappReservationMessage,
+    alamatRumah: source.alamatRumah,
+    alamatLapak: source.alamatLapak,
+    mapsPacet: source.mapsPacet,
+    footerDesc: source.footerDesc,
+    footerHoursMorningLabel: source.footerHoursMorningLabel,
+    footerHoursMorningTime: source.footerHoursMorningTime,
+    footerHoursEveningLabel: source.footerHoursEveningLabel,
+    footerHoursEveningTime: source.footerHoursEveningTime,
+    whyUsSection: {
+      ...DEFAULT_CMS_DATA.whyUsSection,
+      ...source.whyUsSection,
+      sideNote:
+        source.whyUsSection?.sideNote ?? DEFAULT_CMS_DATA.whyUsSection.sideNote,
+    },
+    aboutSection: {
+      ...DEFAULT_CMS_DATA.aboutSection,
+      ...source.aboutSection,
+      imageUrl: source.aboutSection?.imageUrl || "",
+      watermarkText:
+        source.aboutSection?.watermarkText ??
+        DEFAULT_CMS_DATA.aboutSection.watermarkText,
+      quoteCategoryLabel:
+        source.aboutSection?.quoteCategoryLabel ??
+        DEFAULT_CMS_DATA.aboutSection.quoteCategoryLabel,
+      highlights:
+        source.aboutSection?.highlights?.length > 0
+          ? source.aboutSection.highlights
+          : DEFAULT_CMS_DATA.aboutSection.highlights,
+    },
+    menuShowcaseSection: {
+      ...DEFAULT_CMS_DATA.menuShowcaseSection,
+      ...source.menuShowcaseSection,
+      featuredImageUrl: source.menuShowcaseSection?.featuredImageUrl || "/ko.jpg",
+      featuredTags: Array.isArray(source.menuShowcaseSection?.featuredTags)
+        ? source.menuShowcaseSection.featuredTags
+        : DEFAULT_CMS_DATA.menuShowcaseSection.featuredTags,
+    },
+    locationsSection: {
+      ...DEFAULT_CMS_DATA.locationsSection,
+      ...source.locationsSection,
+      reservationBadge:
+        source.locationsSection?.reservationBadge ??
+        DEFAULT_CMS_DATA.locationsSection.reservationBadge,
+    },
+    introSection: {
+      ...DEFAULT_CMS_DATA.introSection,
+      ...(source.introSection ?? {}),
+      soundEnabled: false,
+    },
+    articlesSection: {
+      ...DEFAULT_CMS_DATA.articlesSection,
+      ...(source.articlesSection ?? {}),
+    },
+    footerOrderSection: {
+      ...DEFAULT_CMS_DATA.footerOrderSection,
+      ...(source.footerOrderSection ?? {}),
+    },
+  };
+}
 
 export default function LandingEditorForm({
   initialContent,
@@ -40,44 +135,12 @@ export default function LandingEditorForm({
   onError,
 }: LandingEditorFormProps) {
   const [activeTab, setActiveTab] = useState<CmsTabKey>("utama");
-  const [form, setForm] = useState<Omit<LandingCmsContent, "id" | "storeId" | "updatedAt">>({
-    storeName: initialContent.storeName,
-    logoUrl: initialContent.logoUrl || "/logo.png",
-    heroImageUrl: initialContent.heroImageUrl || "/main-bg.jpg",
-    heroTagline: initialContent.heroTagline,
-    heroTitle: initialContent.heroTitle,
-    heroTitleHighlight: initialContent.heroTitleHighlight,
-    heroDesc: initialContent.heroDesc,
-    heroPrimaryCtaLabel: initialContent.heroPrimaryCtaLabel,
-    heroSecondaryCtaLabel: initialContent.heroSecondaryCtaLabel,
-    heroHighlights: initialContent.heroHighlights,
-    whatsappNo: initialContent.whatsappNo,
-    whatsappDisplay: initialContent.whatsappDisplay,
-    whatsappDefaultMessage: initialContent.whatsappDefaultMessage,
-    whatsappReservationMessage: initialContent.whatsappReservationMessage,
-    alamatRumah: initialContent.alamatRumah,
-    alamatLapak: initialContent.alamatLapak,
-    mapsPacet: initialContent.mapsPacet,
-    footerDesc: initialContent.footerDesc,
-    footerHoursMorningLabel: initialContent.footerHoursMorningLabel,
-    footerHoursMorningTime: initialContent.footerHoursMorningTime,
-    footerHoursEveningLabel: initialContent.footerHoursEveningLabel,
-    footerHoursEveningTime: initialContent.footerHoursEveningTime,
-    whyUsSection: initialContent.whyUsSection,
-    aboutSection: {
-      ...initialContent.aboutSection,
-      imageUrl: initialContent.aboutSection?.imageUrl || "",
-    },
-    menuShowcaseSection: {
-      ...initialContent.menuShowcaseSection,
-      featuredImageUrl: initialContent.menuShowcaseSection?.featuredImageUrl || "/ko.jpg",
-    },
-    locationsSection: initialContent.locationsSection,
-  });
+  const [form, setForm] = useState<EditableLandingForm>(() =>
+    toEditableFormState(initialContent)
+  );
   const [saving, setSaving] = useState(false);
 
-  const handleSaveCms = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const persistCmsForm = async (customSuccessMsg?: string) => {
     if (saving) return;
     setSaving(true);
     try {
@@ -88,12 +151,21 @@ export default function LandingEditorForm({
 
       const res = await cmsService.updateLandingContent({
         ...form,
+        introSection: {
+          ...form.introSection,
+          soundEnabled: false,
+        },
         whatsappNo: normalizedWa,
         alamatLapak: primaryLoc?.address || form.alamatLapak,
         alamatRumah: secondaryLoc?.address || form.alamatRumah,
         mapsPacet: primaryLoc?.mapsUrl || form.mapsPacet,
       });
-      onSaved(res.message || "Pengaturan website berhasil disimpan.");
+      if (res.content) {
+        setForm(toEditableFormState(res.content));
+      }
+      onSaved(
+        customSuccessMsg || res.message || "Pengaturan website berhasil disimpan."
+      );
     } catch (err) {
       if (err instanceof ApiError) {
         onError(err.message, err.allMessages());
@@ -103,6 +175,11 @@ export default function LandingEditorForm({
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSaveCms = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await persistCmsForm();
   };
 
   const updateLocation = (idx: number, patch: Partial<LocationItemContent>) => {
@@ -192,6 +269,65 @@ export default function LandingEditorForm({
     });
   };
 
+  const addWhyUsFeature = () => {
+    if (form.whyUsSection.features.length >= 6) return;
+    const nextItem: WhyUsFeatureItem = {
+      id: `keunggulan-${Date.now()}`,
+      badge: "Mutu Terjaga",
+      title: "Keunggulan Baru",
+      benefit: "Cita Rasa Konsisten",
+      description: "Penjelasan singkat mengenai keunggulan kualitas bahan atau pengolahan.",
+    };
+    setForm({
+      ...form,
+      whyUsSection: {
+        ...form.whyUsSection,
+        features: [...form.whyUsSection.features, nextItem],
+      },
+    });
+  };
+
+  const removeWhyUsFeature = (idx: number) => {
+    if (form.whyUsSection.features.length <= 1) return;
+    setForm({
+      ...form,
+      whyUsSection: {
+        ...form.whyUsSection,
+        features: form.whyUsSection.features.filter((_, i) => i !== idx),
+      },
+    });
+  };
+
+  const addCateringPackage = () => {
+    if (form.menuShowcaseSection.cateringPackages.length >= 6) return;
+    const nextPkg: CateringPackageItem = {
+      id: `paket-${Date.now()}`,
+      title: "Paket Acara Baru",
+      tag: "Pesanan Khusus",
+      description: "Deskripsi ringkas isi paket, kemasan, dan keunggulan untuk acara.",
+      waText: "Halo Mas Yudi, saya mau menanyakan detail Paket Acara Baru.",
+      imageUrl: "",
+    };
+    setForm({
+      ...form,
+      menuShowcaseSection: {
+        ...form.menuShowcaseSection,
+        cateringPackages: [...form.menuShowcaseSection.cateringPackages, nextPkg],
+      },
+    });
+  };
+
+  const removeCateringPackage = (idx: number) => {
+    if (form.menuShowcaseSection.cateringPackages.length <= 1) return;
+    setForm({
+      ...form,
+      menuShowcaseSection: {
+        ...form.menuShowcaseSection,
+        cateringPackages: form.menuShowcaseSection.cateringPackages.filter((_, i) => i !== idx),
+      },
+    });
+  };
+
   const previewWaUrl = buildWhatsAppUrl(
     form.whatsappNo,
     form.whatsappDefaultMessage
@@ -199,7 +335,8 @@ export default function LandingEditorForm({
 
   const tabs: Array<{ key: CmsTabKey; label: string }> = [
     { key: "utama", label: "Utama & WhatsApp" },
-    { key: "lokasi", label: "Lokasi & Google Maps" },
+    { key: "intro", label: "Intro & Animasi" },
+    { key: "lokasi", label: "Lokasi, Peta & Footer" },
     { key: "artikel", label: `Artikel Website (${articles.length})` },
     { key: "tentang", label: "Tentang & Keunggulan" },
     { key: "menu", label: "Menu & Paket Website" },
@@ -225,9 +362,100 @@ export default function LandingEditorForm({
         ))}
       </div>
 
-      {/* Tab 3: Artikel Website (standalone CRUD) */}
+      {/* Tab Artikel Website (Header Editor + Articles CRUD) */}
       {activeTab === "artikel" ? (
-        <WebsiteArticlesManager articles={articles} onRefresh={onRefreshArticles} />
+        <div className="space-y-6">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await persistCmsForm("Judul & deskripsi bagian artikel berhasil disimpan.");
+            }}
+            className="bg-white border border-neutral-200 rounded-xl p-6 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-neutral-950">
+                  Judul &amp; Deskripsi Bagian Artikel di Beranda
+                </h2>
+                <p className="text-xs text-neutral-500 mt-0.5">
+                  Mengatur teks judul dan deskripsi seksi &ldquo;04 Artikel &amp; Informasi&rdquo; yang tampil di halaman depan.
+                </p>
+              </div>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-3.5 py-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white text-xs font-medium transition-colors"
+              >
+                {saving ? "Menyimpan..." : "Simpan Header Artikel"}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-neutral-100">
+              <div>
+                <label className="block text-xs font-medium text-neutral-700 mb-1">
+                  Badge Seksi Artikel
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.articlesSection.badge}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      articlesSection: {
+                        ...form.articlesSection,
+                        badge: e.target.value,
+                      },
+                    })
+                  }
+                  className="block w-full rounded-lg border-neutral-300 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-neutral-700 mb-1">
+                  Judul Seksi Artikel
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.articlesSection.heading}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      articlesSection: {
+                        ...form.articlesSection,
+                        heading: e.target.value,
+                      },
+                    })
+                  }
+                  className="block w-full rounded-lg border-neutral-300 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-neutral-700 mb-1">
+                  Subjudul Seksi Artikel
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.articlesSection.subheading}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      articlesSection: {
+                        ...form.articlesSection,
+                        subheading: e.target.value,
+                      },
+                    })
+                  }
+                  className="block w-full rounded-lg border-neutral-300 text-xs"
+                />
+              </div>
+            </div>
+          </form>
+
+          <WebsiteArticlesManager articles={articles} onRefresh={onRefreshArticles} />
+        </div>
       ) : (
         <form onSubmit={handleSaveCms} className="space-y-6">
           {/* TAB 1: UTAMA & WHATSAPP */}
@@ -417,20 +645,55 @@ export default function LandingEditorForm({
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium text-neutral-800 mb-1">
-                        3 Poin Sorotan di Bawah Tombol Hero
-                      </label>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <label className="block text-sm font-medium text-neutral-800">
+                          Poin Sorotan di Bawah Tombol Hero (Maks. 6)
+                        </label>
+                        {form.heroHighlights.length < 6 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm({
+                                ...form,
+                                heroHighlights: [...form.heroHighlights, "Kualitas Terjamin"],
+                              })
+                            }
+                            className="text-xs font-medium text-neutral-800 underline underline-offset-2"
+                          >
+                            + Tambah Poin
+                          </button>
+                        )}
+                      </div>
                       <p className="text-[11px] text-neutral-500 mb-2">
-                        Tampil sebagai 3 lencana singkat di bawah tombol utama halaman depan.
+                        Tampil sebagai baris bernomor (01–0{form.heroHighlights.length}) di bagian bawah hero serta pita berjalan.
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         {form.heroHighlights.map((hl, idx) => (
                           <div key={idx}>
-                            <label className="block text-[11px] font-medium text-neutral-600 mb-1">
-                              Poin Sorotan #{idx + 1}
-                            </label>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="block text-[11px] font-medium text-neutral-600">
+                                Poin Sorotan #{idx + 1}
+                              </label>
+                              {form.heroHighlights.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setForm({
+                                      ...form,
+                                      heroHighlights: form.heroHighlights.filter(
+                                        (_, i) => i !== idx
+                                      ),
+                                    })
+                                  }
+                                  className="text-[11px] text-red-700 hover:underline"
+                                >
+                                  Hapus
+                                </button>
+                              )}
+                            </div>
                             <input
                               type="text"
+                              required
                               value={hl}
                               onChange={(e) => {
                                 const next = [...form.heroHighlights];
@@ -557,7 +820,216 @@ export default function LandingEditorForm({
             </div>
           )}
 
-          {/* TAB 2: LOKASI, GOOGLE MAPS & FOOTER */}
+          {/* TAB 2: INTRO & ANIMASI MOTION */}
+          {activeTab === "intro" && (
+            <div className="space-y-6">
+              <div className="bg-white border border-neutral-200 rounded-xl p-6 space-y-5">
+                <div>
+                  <h2 className="text-sm font-semibold text-neutral-950">
+                    Animasi Pembuka Website (Kinetic Silhouette &amp; Motion Blur)
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Mengatur pembukaan website saat pertama kali dibuka: siluet tulisan bergerak, motion judul &amp; tagline, kemunculan logo sate yang ditarik ke atas, hingga halaman utama naik dari bawah ke atas.
+                  </p>
+                </div>
+
+                {/* Koreografi Visual 4 Tahap */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+                  {[
+                    {
+                      step: "01",
+                      title: "Siluet & Motion Tulisan",
+                      desc: "Tulisan siluet raksasa melintas di latar dengan motion blur, disusul judul & subjudul.",
+                    },
+                    {
+                      step: "02",
+                      title: "Muncul Logo Sate",
+                      desc: "Plakat logo usaha tampil fokus di tengah layar beserta keterangan singkatnya.",
+                    },
+                    {
+                      step: "03",
+                      title: "Logo Ditarik ke Atas",
+                      desc: "Logo menghilang dan tertarik cepat ke atas dengan efek blur vertikal.",
+                    },
+                    {
+                      step: "04",
+                      title: "Landing Page Naik",
+                      desc: "Tirai pembuka terangkat ke atas sambil landing page meluncur masuk dari bawah.",
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.step}
+                      className="rounded-lg border border-neutral-200 bg-white p-3 space-y-1"
+                    >
+                      <div className="text-[11px] font-bold text-neutral-900">
+                        Tahap {item.step}: {item.title}
+                      </div>
+                      <p className="text-[11px] text-neutral-500 leading-relaxed">
+                        {item.desc}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Toggle Controls */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label className="flex items-start gap-3 rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 cursor-pointer hover:border-neutral-400 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={form.introSection.enabled}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          introSection: {
+                            ...form.introSection,
+                            enabled: e.target.checked,
+                          },
+                        })
+                      }
+                      className="mt-0.5 rounded border-neutral-300"
+                    />
+                    <div>
+                      <span className="block text-xs font-semibold text-neutral-900">
+                        Aktifkan Animasi Pembuka
+                      </span>
+                      <span className="block text-[11px] text-neutral-500 mt-0.5">
+                        Matikan jika ingin pengunjung langsung masuk ke halaman utama tanpa intro.
+                      </span>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-3 rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 cursor-pointer hover:border-neutral-400 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={form.introSection.motionBlurEnabled}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          introSection: {
+                            ...form.introSection,
+                            motionBlurEnabled: e.target.checked,
+                          },
+                        })
+                      }
+                      className="mt-0.5 rounded border-neutral-300"
+                    />
+                    <div>
+                      <span className="block text-xs font-semibold text-neutral-900">
+                        Aktifkan Efek Motion Blur
+                      </span>
+                      <span className="block text-[11px] text-neutral-500 mt-0.5">
+                        Memberi efek sapuan gerak halus pada tulisan siluet &amp; logo saat ditarik ke atas.
+                      </span>
+                    </div>
+                  </label>
+                </div>
+
+                {/* Text Fields */}
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                      Teks Siluet Latar Belakang Bergerak (3 Baris)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.introSection.silhouetteText}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          introSection: {
+                            ...form.introSection,
+                            silhouetteText: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="PONOROGO • SATE AYAM • MAS YUDI • BUMBU KACANG SANGRAI"
+                      className="block w-full rounded-lg border-neutral-300 text-xs font-medium"
+                    />
+                    <p className="text-[11px] text-neutral-500 mt-1">
+                      Teks besar samar di latar belakang yang bergerak terus seperti desain Tentang Kami (PONOROGO).
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-neutral-700 mb-1">
+                        Judul Utama Motion Tulisan (Opsional)
+                      </label>
+                      <input
+                        type="text"
+                        value={form.introSection.headline}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            introSection: {
+                              ...form.introSection,
+                              headline: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="Kosongkan agar otomatis memakai Judul Hero"
+                        className="block w-full rounded-lg border-neutral-300 text-xs"
+                      />
+                      <p className="text-[11px] text-neutral-500 mt-1">
+                        Jika dikosongkan, otomatis mengikuti Judul Utama Hero pada tab Utama.
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-neutral-700 mb-1">
+                        Subjudul Emas Miring di Motion Awal
+                      </label>
+                      <input
+                        type="text"
+                        value={form.introSection.subheadline}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            introSection: {
+                              ...form.introSection,
+                              subheadline: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="Enak, Empuk & Mengenyangkan"
+                        className="block w-full rounded-lg border-neutral-300 text-xs"
+                      />
+                      <p className="text-[11px] text-neutral-500 mt-1">
+                        Teks miring bergaris emas tepat di bawah judul motion tulisan.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                      Keterangan Kecil Di Bawah Logo Sate
+                    </label>
+                    <input
+                      type="text"
+                      value={form.introSection.logoCaption}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          introSection: {
+                            ...form.introSection,
+                            logoCaption: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="Cita Rasa Warisan Asli Ponorogo"
+                      className="block w-full rounded-lg border-neutral-300 text-xs"
+                    />
+                    <p className="text-[11px] text-neutral-500 mt-1">
+                      Tampil di bawah gambar logo pada tahap kedua animasi sebelum ditarik ke atas.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: LOKASI, GOOGLE MAPS & FOOTER */}
           {activeTab === "lokasi" && (
             <div className="space-y-6">
               <div className="bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
@@ -840,6 +1312,26 @@ export default function LandingEditorForm({
                   </h3>
                   <div>
                     <label className="block text-xs font-medium text-neutral-700 mb-1">
+                      Label Kecil Atas Banner Reservasi
+                    </label>
+                    <input
+                      type="text"
+                      value={form.locationsSection.reservationBadge ?? ""}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          locationsSection: {
+                            ...form.locationsSection,
+                            reservationBadge: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="Reservasi & Rombongan"
+                      className="block w-full rounded-lg border-neutral-300 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-700 mb-1">
                       Judul Banner Reservasi
                     </label>
                     <input
@@ -899,7 +1391,7 @@ export default function LandingEditorForm({
 
                 <div className="bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
                   <h3 className="text-sm font-semibold text-neutral-950">
-                    Deskripsi &amp; Jam Buka di Footer Website
+                    Strip Ajakan Pesan, Jam Buka &amp; Footer Website
                   </h3>
                   <div>
                     <label className="block text-xs font-medium text-neutral-700 mb-1">
@@ -966,6 +1458,130 @@ export default function LandingEditorForm({
                       />
                     </div>
                   </div>
+
+                  <div className="pt-3 border-t border-neutral-100 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-neutral-700 mb-1">
+                          Label Atas Strip Pesan Footer
+                        </label>
+                        <input
+                          type="text"
+                          value={form.footerOrderSection.orderBadge}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              footerOrderSection: {
+                                ...form.footerOrderSection,
+                                orderBadge: e.target.value,
+                              },
+                            })
+                          }
+                          className="block w-full rounded-lg border-neutral-300 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-neutral-700 mb-1">
+                          Teks Tombol CTA Footer
+                        </label>
+                        <input
+                          type="text"
+                          value={form.footerOrderSection.orderCtaLabel}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              footerOrderSection: {
+                                ...form.footerOrderSection,
+                                orderCtaLabel: e.target.value,
+                              },
+                            })
+                          }
+                          className="block w-full rounded-lg border-neutral-300 text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-neutral-700 mb-1">
+                        Judul Besar Strip Pesan Footer
+                      </label>
+                      <input
+                        type="text"
+                        value={form.footerOrderSection.orderHeading}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            footerOrderSection: {
+                              ...form.footerOrderSection,
+                              orderHeading: e.target.value,
+                            },
+                          })
+                        }
+                        className="block w-full rounded-lg border-neutral-300 text-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-neutral-700 mb-1">
+                        Keterangan Strip Pesan Footer
+                      </label>
+                      <input
+                        type="text"
+                        value={form.footerOrderSection.orderSubheading}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            footerOrderSection: {
+                              ...form.footerOrderSection,
+                              orderSubheading: e.target.value,
+                            },
+                          })
+                        }
+                        className="block w-full rounded-lg border-neutral-300 text-xs"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-neutral-700 mb-1">
+                          Catatan Jam Operasional
+                        </label>
+                        <input
+                          type="text"
+                          value={form.footerOrderSection.hoursNote}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              footerOrderSection: {
+                                ...form.footerOrderSection,
+                                hoursNote: e.target.value,
+                              },
+                            })
+                          }
+                          className="block w-full rounded-lg border-neutral-300 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-neutral-700 mb-1">
+                          Tagline Pojok Kanan Hak Cipta
+                        </label>
+                        <input
+                          type="text"
+                          value={form.footerOrderSection.copyrightTagline}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              footerOrderSection: {
+                                ...form.footerOrderSection,
+                                copyrightTagline: e.target.value,
+                              },
+                            })
+                          }
+                          className="block w-full rounded-lg border-neutral-300 text-xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -976,16 +1592,27 @@ export default function LandingEditorForm({
             <div className="space-y-6">
               {/* WhyUs Section */}
               <div className="bg-white border border-neutral-200 rounded-xl p-6 space-y-5">
-                <div>
-                  <h2 className="text-sm font-semibold text-neutral-950">
-                    Bagian Keunggulan Kami (3 Kartu Utama)
-                  </h2>
-                  <p className="text-xs text-neutral-500 mt-0.5">
-                    Tiga kartu keunggulan tepat di bawah beranda hero. Setiap kotak di bawah diberi keterangan jelas sesuai posisinya di website.
-                  </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-semibold text-neutral-950">
+                      Bagian Keunggulan Kami (Daftar Editorial)
+                    </h2>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      Daftar keunggulan bernomor tepat di bawah pita hero. Setiap kotak diberi keterangan sesuai posisinya di website.
+                    </p>
+                  </div>
+                  {form.whyUsSection.features.length < 6 && (
+                    <button
+                      type="button"
+                      onClick={addWhyUsFeature}
+                      className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-medium"
+                    >
+                      + Tambah Keunggulan
+                    </button>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                   <div>
                     <label className="block text-xs font-medium text-neutral-700 mb-1">
                       Badge Seksi Keunggulan
@@ -1004,7 +1631,7 @@ export default function LandingEditorForm({
                       }
                       className="block w-full rounded-lg border-neutral-300 text-xs"
                     />
-                    <p className="text-[11px] text-neutral-500 mt-1">Teks pil di atas judul seksi.</p>
+                    <p className="text-[11px] text-neutral-500 mt-1">Teks label kecil di atas judul seksi.</p>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-neutral-700 mb-1">
@@ -1048,7 +1675,28 @@ export default function LandingEditorForm({
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-neutral-700 mb-1">
-                      Label Garis Bawah Kartu
+                      Catatan Kecil Rail Kiri
+                    </label>
+                    <input
+                      type="text"
+                      value={form.whyUsSection.sideNote ?? ""}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          whyUsSection: {
+                            ...form.whyUsSection,
+                            sideNote: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="Resep keluarga, dijaga setiap hari"
+                      className="block w-full rounded-lg border-neutral-300 text-xs"
+                    />
+                    <p className="text-[11px] text-neutral-500 mt-1">Teks tipis di bawah tombol kiri desktop.</p>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                      Label Garis Bawah Daftar
                     </label>
                     <input
                       type="text"
@@ -1064,7 +1712,7 @@ export default function LandingEditorForm({
                       }
                       className="block w-full rounded-lg border-neutral-300 text-xs"
                     />
-                    <p className="text-[11px] text-neutral-500 mt-1">Label centang hijau di bawah tiap kartu.</p>
+                    <p className="text-[11px] text-neutral-500 mt-1">Label centang hijau di bagian bawah daftar keunggulan.</p>
                   </div>
                 </div>
 
@@ -1074,8 +1722,17 @@ export default function LandingEditorForm({
                       key={feat.id || idx}
                       className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-3"
                     >
-                      <div className="text-xs font-semibold text-neutral-900 border-b border-neutral-200 pb-2">
-                        Kartu Keunggulan #{idx + 1}
+                      <div className="flex items-center justify-between text-xs font-semibold text-neutral-900 border-b border-neutral-200 pb-2">
+                        <span>Poin Keunggulan #{idx + 1}</span>
+                        {form.whyUsSection.features.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeWhyUsFeature(idx)}
+                            className="text-xs font-medium text-red-700 hover:underline"
+                          >
+                            Hapus
+                          </button>
+                        )}
                       </div>
 
                       <div>
@@ -1278,6 +1935,55 @@ export default function LandingEditorForm({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-medium text-neutral-700 mb-1">
+                          Teks Siluet Latar Belakang Tentang Kami
+                        </label>
+                        <input
+                          type="text"
+                          value={form.aboutSection.watermarkText ?? ""}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              aboutSection: {
+                                ...form.aboutSection,
+                                watermarkText: e.target.value,
+                              },
+                            })
+                          }
+                          placeholder="PONOROGO"
+                          className="block w-full rounded-lg border-neutral-300 text-xs"
+                        />
+                        <p className="text-[11px] text-neutral-500 mt-1">
+                          Tulisan besar samar di latar belakang bagian Tentang Kami.
+                        </p>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-neutral-700 mb-1">
+                          Label Pil Atas Kotak Kutipan
+                        </label>
+                        <input
+                          type="text"
+                          value={form.aboutSection.quoteCategoryLabel ?? ""}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              aboutSection: {
+                                ...form.aboutSection,
+                                quoteCategoryLabel: e.target.value,
+                              },
+                            })
+                          }
+                          placeholder="Catatan Peracik"
+                          className="block w-full rounded-lg border-neutral-300 text-xs"
+                        />
+                        <p className="text-[11px] text-neutral-500 mt-1">
+                          Lencana kecil di paling atas kotak gelap kanan Tentang Kami.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-neutral-700 mb-1">
                           Label Kecil Kartu Filosofi
                         </label>
                         <input
@@ -1362,6 +2068,88 @@ export default function LandingEditorForm({
                     <p className="text-[11px] text-neutral-500 mt-1">
                       Paragraf lanjutan yang menjelaskan teknik pembakaran/bumbu.
                     </p>
+                  </div>
+                </div>
+
+                {/* Highlights in Philosophy Card */}
+                <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-semibold text-neutral-950">
+                        Poin Keunggulan Kartu Filosofi (Centang Hijau)
+                      </h3>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">
+                        Ditampilkan berjajar di bagian bawah kartu kiri Tentang Kami (maksimal 6 poin).
+                      </p>
+                    </div>
+                    {form.aboutSection.highlights.length < 6 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm({
+                            ...form,
+                            aboutSection: {
+                              ...form.aboutSection,
+                              highlights: [
+                                ...form.aboutSection.highlights,
+                                "Kualitas Terjamin",
+                              ],
+                            },
+                          })
+                        }
+                        className="px-2.5 py-1 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 text-neutral-800 text-[11px] font-medium"
+                      >
+                        + Tambah Poin
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {form.aboutSection.highlights.map((hl, idx) => (
+                      <div key={idx} className="space-y-1">
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-medium text-neutral-700">
+                            Poin #{idx + 1}
+                          </label>
+                          {form.aboutSection.highlights.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm({
+                                  ...form,
+                                  aboutSection: {
+                                    ...form.aboutSection,
+                                    highlights: form.aboutSection.highlights.filter(
+                                      (_, i) => i !== idx
+                                    ),
+                                  },
+                                })
+                              }
+                              className="text-[11px] text-red-700 hover:underline"
+                            >
+                              Hapus
+                            </button>
+                          )}
+                        </div>
+                        <input
+                          type="text"
+                          required
+                          value={hl}
+                          onChange={(e) => {
+                            const next = form.aboutSection.highlights.map((item, i) =>
+                              i === idx ? e.target.value : item
+                            );
+                            setForm({
+                              ...form,
+                              aboutSection: {
+                                ...form.aboutSection,
+                                highlights: next,
+                              },
+                            });
+                          }}
+                          className="block w-full rounded-lg border-neutral-300 text-xs"
+                        />
+                      </div>
+                    ))}
                   </div>
                 </div>
 
@@ -1582,6 +2370,26 @@ export default function LandingEditorForm({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-medium text-neutral-700 mb-1">
+                          Badge Seksi Menu
+                        </label>
+                        <input
+                          type="text"
+                          value={form.menuShowcaseSection.badge}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              menuShowcaseSection: {
+                                ...form.menuShowcaseSection,
+                                badge: e.target.value,
+                              },
+                            })
+                          }
+                          className="block w-full rounded-lg border-neutral-300 text-xs"
+                        />
+                        <p className="text-[11px] text-neutral-500 mt-1">Label kecil di atas judul utama daftar menu.</p>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-neutral-700 mb-1">
                           Judul Seksi Menu
                         </label>
                         <input
@@ -1599,6 +2407,50 @@ export default function LandingEditorForm({
                           className="block w-full rounded-lg border-neutral-300 text-xs"
                         />
                         <p className="text-[11px] text-neutral-500 mt-1">Judul besar di atas daftar menu.</p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-neutral-700 mb-1">
+                        Subjudul Seksi Menu
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={form.menuShowcaseSection.subheading}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            menuShowcaseSection: {
+                              ...form.menuShowcaseSection,
+                              subheading: e.target.value,
+                            },
+                          })
+                        }
+                        className="block w-full rounded-lg border-neutral-300 text-xs"
+                      />
+                      <p className="text-[11px] text-neutral-500 mt-1">Penjelasan singkat di bawah judul seksi menu.</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-neutral-700 mb-1">
+                          Label Kecil Kartu Sorotan Gelap
+                        </label>
+                        <input
+                          type="text"
+                          value={form.menuShowcaseSection.featuredBadge}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              menuShowcaseSection: {
+                                ...form.menuShowcaseSection,
+                                featuredBadge: e.target.value,
+                              },
+                            })
+                          }
+                          className="block w-full rounded-lg border-neutral-300 text-xs"
+                        />
+                        <p className="text-[11px] text-neutral-500 mt-1">Teks kecil di sebelah garis emas kartu sorotan.</p>
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-neutral-700 mb-1">
@@ -1618,7 +2470,7 @@ export default function LandingEditorForm({
                           }
                           className="block w-full rounded-lg border-neutral-300 text-xs"
                         />
-                        <p className="text-[11px] text-neutral-500 mt-1">Teks kecil di pojok kiri atas foto utama menu.</p>
+                        <p className="text-[11px] text-neutral-500 mt-1">Teks pil di pojok kiri bawah foto utama menu.</p>
                       </div>
                     </div>
 
@@ -1660,6 +2512,76 @@ export default function LandingEditorForm({
                         }
                         className="block w-full rounded-lg border-neutral-300 text-xs"
                       />
+                    </div>
+
+                    <div className="space-y-2 pt-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-xs font-medium text-neutral-700">
+                          Poin Sorotan Kartu Gelap (Maks. 6)
+                        </label>
+                        {form.menuShowcaseSection.featuredTags.length < 6 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm({
+                                ...form,
+                                menuShowcaseSection: {
+                                  ...form.menuShowcaseSection,
+                                  featuredTags: [
+                                    ...form.menuShowcaseSection.featuredTags,
+                                    "Pilihan Baru",
+                                  ],
+                                },
+                              })
+                            }
+                            className="text-[11px] font-medium text-neutral-800 underline underline-offset-2"
+                          >
+                            + Tambah Tag
+                          </button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {form.menuShowcaseSection.featuredTags.map((tag, idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              required
+                              value={tag}
+                              onChange={(e) => {
+                                const next = form.menuShowcaseSection.featuredTags.map(
+                                  (t, i) => (i === idx ? e.target.value : t)
+                                );
+                                setForm({
+                                  ...form,
+                                  menuShowcaseSection: {
+                                    ...form.menuShowcaseSection,
+                                    featuredTags: next,
+                                  },
+                                });
+                              }}
+                              className="block w-full rounded-lg border-neutral-300 text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm({
+                                  ...form,
+                                  menuShowcaseSection: {
+                                    ...form.menuShowcaseSection,
+                                    featuredTags:
+                                      form.menuShowcaseSection.featuredTags.filter(
+                                        (_, i) => i !== idx
+                                      ),
+                                  },
+                                })
+                              }
+                              className="shrink-0 text-[11px] text-red-700 hover:underline"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1819,14 +2741,85 @@ export default function LandingEditorForm({
               </div>
 
               {/* Paket Besek & Catering */}
-              <div className="bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
-                <div>
-                  <h3 className="text-sm font-semibold text-neutral-950">
-                    Paket Khusus (Besek Bambu &amp; Catering)
-                  </h3>
-                  <p className="text-xs text-neutral-500 mt-0.5">
-                    Tiga kartu paket layanan oleh-oleh dan acara resmi beserta opsi unggah foto masing-masing paket.
-                  </p>
+              <div className="bg-white border border-neutral-200 rounded-xl p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-neutral-950">
+                      Paket Khusus (Besek Bambu &amp; Catering)
+                    </h3>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      Judul blok catering, deskripsi singkat, serta kartu paket layanan oleh-oleh dan acara resmi beserta opsi unggah foto.
+                    </p>
+                  </div>
+                  {form.menuShowcaseSection.cateringPackages.length < 6 && (
+                    <button
+                      type="button"
+                      onClick={addCateringPackage}
+                      className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-medium"
+                    >
+                      + Tambah Paket
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-neutral-100">
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                      Label Atas Blok Catering
+                    </label>
+                    <input
+                      type="text"
+                      value={form.menuShowcaseSection.cateringBadge}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          menuShowcaseSection: {
+                            ...form.menuShowcaseSection,
+                            cateringBadge: e.target.value,
+                          },
+                        })
+                      }
+                      className="block w-full rounded-lg border-neutral-300 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                      Judul Blok Catering
+                    </label>
+                    <input
+                      type="text"
+                      value={form.menuShowcaseSection.cateringHeading}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          menuShowcaseSection: {
+                            ...form.menuShowcaseSection,
+                            cateringHeading: e.target.value,
+                          },
+                        })
+                      }
+                      className="block w-full rounded-lg border-neutral-300 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                      Subjudul Blok Catering
+                    </label>
+                    <input
+                      type="text"
+                      value={form.menuShowcaseSection.cateringSubheading}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          menuShowcaseSection: {
+                            ...form.menuShowcaseSection,
+                            cateringSubheading: e.target.value,
+                          },
+                        })
+                      }
+                      className="block w-full rounded-lg border-neutral-300 text-xs"
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1835,8 +2828,17 @@ export default function LandingEditorForm({
                       key={pkg.id || idx}
                       className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-3"
                     >
-                      <div className="text-xs font-semibold text-neutral-900 border-b border-neutral-200 pb-2">
-                        Paket #{idx + 1}
+                      <div className="flex items-center justify-between text-xs font-semibold text-neutral-900 border-b border-neutral-200 pb-2">
+                        <span>Paket #{idx + 1}</span>
+                        {form.menuShowcaseSection.cateringPackages.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeCateringPackage(idx)}
+                            className="text-xs font-medium text-red-700 hover:underline"
+                          >
+                            Hapus
+                          </button>
+                        )}
                       </div>
 
                       <ImageUploadField

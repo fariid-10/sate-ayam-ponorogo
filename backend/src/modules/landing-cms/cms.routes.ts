@@ -8,7 +8,12 @@ import { prisma } from "../../config/database";
 import { authMiddleware } from "../../middlewares/authMiddleware";
 import { roleMiddleware } from "../../middlewares/roleMiddleware";
 import { asyncHandler } from "../../utils/asyncHandler";
-import { DEFAULT_CMS_DATA, mergeWithDefaults } from "./cms.defaults";
+import {
+  DEFAULT_CMS_DATA,
+  extractCmsExtras,
+  mergeWithDefaults,
+  stripWhyUsExtras,
+} from "./cms.defaults";
 
 const router = Router();
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB max decoded size
@@ -141,6 +146,7 @@ const updateCmsSchema = z.object({
       heading: z.string().min(1).max(160),
       subheading: z.string().min(1).max(400),
       footerLabel: z.string().min(1).max(80),
+      sideNote: z.string().max(120).optional(),
       features: z.array(whyUsFeatureSchema).min(1).max(6),
     })
     .optional(),
@@ -150,11 +156,13 @@ const updateCmsSchema = z.object({
       heading: z.string().min(1).max(160),
       subheading: z.string().min(1).max(400),
       imageUrl: imagePathSchema,
+      watermarkText: z.string().max(40).optional(),
       philosophyLabel: z.string().min(1).max(100),
       philosophyTitle: z.string().min(1).max(180),
       philosophyParagraph1: z.string().min(1).max(800),
       philosophyParagraph2: z.string().min(1).max(800),
       highlights: z.array(z.string().min(1).max(80)).min(1).max(6),
+      quoteCategoryLabel: z.string().max(80).optional(),
       quoteText: z.string().min(1).max(600),
       quoteAuthor: z.string().min(1).max(80),
       quoteRole: z.string().min(1).max(80),
@@ -185,10 +193,40 @@ const updateCmsSchema = z.object({
       badge: z.string().min(1).max(80),
       heading: z.string().min(1).max(160),
       subheading: z.string().min(1).max(400),
+      reservationBadge: z.string().max(80).optional(),
       reservationTitle: z.string().min(1).max(200),
       reservationDesc: z.string().min(1).max(400),
       reservationCtaLabel: z.string().min(1).max(100),
       locations: z.array(locationItemSchema).min(1).max(6),
+    })
+    .optional(),
+  introSection: z
+    .object({
+      enabled: z.boolean().default(true),
+      motionBlurEnabled: z.boolean().default(true),
+      soundEnabled: z.boolean().default(true),
+      silhouetteText: z.string().min(1).max(180),
+      headline: z.string().max(160).default(""),
+      subheadline: z.string().max(120).default("Enak, Empuk & Mengenyangkan"),
+      voiceText: z.string().max(240).default("Enak, empuk, dan mengenyangkan!"),
+      logoCaption: z.string().max(120).default("Cita Rasa Warisan Asli Ponorogo"),
+    })
+    .optional(),
+  articlesSection: z
+    .object({
+      badge: z.string().min(1).max(80),
+      heading: z.string().min(1).max(160),
+      subheading: z.string().min(1).max(400),
+    })
+    .optional(),
+  footerOrderSection: z
+    .object({
+      orderBadge: z.string().min(1).max(80),
+      orderHeading: z.string().min(1).max(200),
+      orderSubheading: z.string().min(1).max(400),
+      orderCtaLabel: z.string().min(1).max(100),
+      hoursNote: z.string().min(1).max(200),
+      copyrightTagline: z.string().min(1).max(120),
     })
     .optional(),
 });
@@ -245,7 +283,14 @@ router.get(
           footerHoursMorningTime: DEFAULT_CMS_DATA.footerHoursMorningTime,
           footerHoursEveningLabel: DEFAULT_CMS_DATA.footerHoursEveningLabel,
           footerHoursEveningTime: DEFAULT_CMS_DATA.footerHoursEveningTime,
-          whyUsSection: DEFAULT_CMS_DATA.whyUsSection as unknown as Prisma.InputJsonValue,
+          whyUsSection: {
+            ...DEFAULT_CMS_DATA.whyUsSection,
+            _extras: {
+              introSection: DEFAULT_CMS_DATA.introSection,
+              articlesSection: DEFAULT_CMS_DATA.articlesSection,
+              footerOrderSection: DEFAULT_CMS_DATA.footerOrderSection,
+            },
+          } as unknown as Prisma.InputJsonValue,
           aboutSection: DEFAULT_CMS_DATA.aboutSection as unknown as Prisma.InputJsonValue,
           menuShowcaseSection: DEFAULT_CMS_DATA.menuShowcaseSection as unknown as Prisma.InputJsonValue,
           locationsSection: DEFAULT_CMS_DATA.locationsSection as unknown as Prisma.InputJsonValue,
@@ -301,6 +346,34 @@ router.put(
     const existing = await prisma.landingContent.findUnique({
       where: { storeId: req.storeId },
     });
+
+    const existingExtras = extractCmsExtras(existing?.whyUsSection);
+    const existingCleanWhyUs = stripWhyUsExtras(existing?.whyUsSection);
+    const incomingCleanWhyUs = stripWhyUsExtras(data.whyUsSection);
+
+    const mergedExtras = {
+      introSection: {
+        ...DEFAULT_CMS_DATA.introSection,
+        ...(existingExtras.introSection ?? {}),
+        ...(data.introSection ?? {}),
+      },
+      articlesSection: {
+        ...DEFAULT_CMS_DATA.articlesSection,
+        ...(existingExtras.articlesSection ?? {}),
+        ...(data.articlesSection ?? {}),
+      },
+      footerOrderSection: {
+        ...DEFAULT_CMS_DATA.footerOrderSection,
+        ...(existingExtras.footerOrderSection ?? {}),
+        ...(data.footerOrderSection ?? {}),
+      },
+    };
+
+    const whyUsPayload = {
+      ...(existingCleanWhyUs ?? DEFAULT_CMS_DATA.whyUsSection),
+      ...(incomingCleanWhyUs ?? {}),
+      _extras: mergedExtras,
+    };
 
     const payload = {
       storeName: data.storeName ?? existing?.storeName ?? DEFAULT_CMS_DATA.storeName,
@@ -363,9 +436,7 @@ router.put(
         data.footerHoursEveningTime ??
         existing?.footerHoursEveningTime ??
         DEFAULT_CMS_DATA.footerHoursEveningTime,
-      whyUsSection: (data.whyUsSection ??
-        existing?.whyUsSection ??
-        DEFAULT_CMS_DATA.whyUsSection) as unknown as Prisma.InputJsonValue,
+      whyUsSection: whyUsPayload as unknown as Prisma.InputJsonValue,
       aboutSection: (data.aboutSection ??
         existing?.aboutSection ??
         DEFAULT_CMS_DATA.aboutSection) as unknown as Prisma.InputJsonValue,

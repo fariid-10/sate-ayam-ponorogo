@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { DEFAULT_CMS_DATA, buildWhatsAppUrl } from "@/lib/cmsDefaults";
 import type { LandingCmsContent } from "@/types/tenant";
 
@@ -11,65 +12,158 @@ interface HeaderProps {
   hasArticles?: boolean;
 }
 
+type SectionKey = "hero" | "about" | "menu" | "artikel" | "lokasi";
+
 export default function Header({
   content = DEFAULT_CMS_DATA,
   hasArticles = false,
 }: HeaderProps) {
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+
   const [isScrolled, setIsScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState<SectionKey>("hero");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const scrolledRef = useRef(false);
 
   const waUrl = buildWhatsAppUrl(
     content.whatsappNo,
     content.whatsappDefaultMessage
   );
 
+  // Lightweight rAF-throttled scroll listener reading only window.scrollY (zero layout thrashing)
   useEffect(() => {
-    const handleScroll = () => {
-      if (window.scrollY < 32) {
-        setIsScrolled(false);
-        return;
-      }
+    let rafId = 0;
 
-      const heroElement = document.getElementById("hero");
-      if (heroElement) {
-        const rect = heroElement.getBoundingClientRect();
-        setIsScrolled(rect.bottom <= 140 || window.scrollY > 140);
-      } else {
-        setIsScrolled(window.scrollY > 120);
+    const updateScrolled = () => {
+      rafId = 0;
+      const next = window.scrollY > 96;
+      if (next !== scrolledRef.current) {
+        scrolledRef.current = next;
+        setIsScrolled(next);
+      }
+      if (!next && pathname === "/") {
+        setActiveSection("hero");
       }
     };
 
-    handleScroll();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+    const onScroll = () => {
+      if (rafId !== 0) return;
+      rafId = requestAnimationFrame(updateScrolled);
+    };
 
-  const navLinks = [
-    { label: "Beranda", href: "/#hero" },
-    { label: "Tentang Kami", href: "/#about" },
-    { label: "Menu", href: "/#menu" },
-    ...(hasArticles ? [{ label: "Artikel", href: "/#artikel" }] : []),
-    { label: "Lokasi", href: "/#lokasi" },
+    rafId = requestAnimationFrame(updateScrolled);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      if (rafId !== 0) cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [pathname]);
+
+  // IntersectionObserver scroll-spy (zero offsetTop / getBoundingClientRect calls on scroll)
+  useEffect(() => {
+    if (pathname !== "/" || typeof IntersectionObserver === "undefined") return;
+
+    const sectionOrder: SectionKey[] = hasArticles
+      ? ["hero", "about", "menu", "artikel", "lokasi"]
+      : ["hero", "about", "menu", "lokasi"];
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (window.scrollY <= 96) {
+          setActiveSection("hero");
+          return;
+        }
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const id = entry.target.id as SectionKey;
+            if (sectionOrder.includes(id)) {
+              setActiveSection(id);
+            }
+          }
+        }
+      },
+      {
+        rootMargin: "-22% 0px -60% 0px",
+        threshold: 0,
+      }
+    );
+
+    for (const id of sectionOrder) {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    }
+
+    return () => observer.disconnect();
+  }, [hasArticles, pathname]);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsMenuOpen(false);
+      }
+    };
+
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (
+        headerRef.current &&
+        !headerRef.current.contains(event.target as Node)
+      ) {
+        setIsMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown, { passive: true });
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+    };
+  }, [isMenuOpen]);
+
+  const useCapsule = isScrolled || !isHome;
+  const effectiveActive: SectionKey | "" =
+    pathname.startsWith("/artikel") && hasArticles
+      ? "artikel"
+      : isHome
+        ? activeSection
+        : "";
+
+  const navLinks: Array<{ key: SectionKey; label: string; href: string }> = [
+    { key: "hero", label: "Beranda", href: "/#hero" },
+    { key: "about", label: "Tentang Kami", href: "/#about" },
+    { key: "menu", label: "Menu", href: "/#menu" },
+    ...(hasArticles
+      ? [{ key: "artikel" as const, label: "Artikel", href: "/#artikel" }]
+      : []),
+    { key: "lokasi", label: "Lokasi", href: "/#lokasi" },
   ];
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        isScrolled
+      ref={headerRef}
+      className={`fixed top-0 left-0 right-0 z-50 transition-[padding,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        useCapsule
           ? "pt-3 sm:pt-4 px-3 sm:px-6"
-          : "bg-gradient-to-b from-[#1C0D05]/85 via-[#1C0D05]/40 to-transparent py-4 sm:py-5 px-4 sm:px-6 md:px-10"
+          : "bg-gradient-to-b from-[#170B04]/90 via-[#170B04]/45 to-transparent py-4 sm:py-5 px-4 sm:px-6 md:px-10"
       }`}
     >
       <div
-        className={`mx-auto flex items-center justify-between gap-4 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          isScrolled
-            ? "max-w-5xl rounded-full bg-[#1C0D05]/92 backdrop-blur-xl border border-amber-300/20 shadow-[0_14px_40px_-10px_rgba(28,13,5,0.65)] px-4 sm:px-7 py-2.5"
-            : "max-w-6xl"
+        className={`mx-auto flex items-center justify-between gap-4 transition-[max-width,padding,border-radius,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          useCapsule
+            ? "max-w-5xl rounded-full bg-[#1C0D05]/96 border border-amber-300/20 shadow-[0_14px_40px_-10px_rgba(23,11,4,0.65)] px-4 sm:px-7 py-2.5"
+            : "max-w-7xl"
         }`}
       >
         {/* LOGO */}
         <Link
           href="/"
+          onClick={() => setIsMenuOpen(false)}
           className="flex items-center group transition-transform duration-200 hover:scale-[1.03] shrink-0"
         >
           <Image
@@ -77,8 +171,8 @@ export default function Header({
             alt={content.storeName}
             width={160}
             height={50}
-            className={`object-contain w-auto drop-shadow-md transition-all duration-300 ${
-              isScrolled ? "h-8 sm:h-9" : "h-10 sm:h-12"
+            className={`object-contain w-auto drop-shadow-md transition-[height] duration-300 ${
+              useCapsule ? "h-8 sm:h-9" : "h-10 sm:h-12"
             }`}
             priority
           />
@@ -89,15 +183,23 @@ export default function Header({
           aria-label="Navigasi utama"
           className="hidden md:flex items-center gap-6 lg:gap-8 text-[13px] lg:text-[14px] font-medium tracking-wide text-amber-50/90"
         >
-          {navLinks.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="relative py-1 transition-colors hover:text-amber-300 after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1.5px] after:w-0 after:bg-amber-400 after:rounded-full after:transition-all after:duration-300 hover:after:w-full"
-            >
-              {item.label}
-            </Link>
-          ))}
+          {navLinks.map((item) => {
+            const isActive = effectiveActive === item.key;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={`relative py-1 transition-colors after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1.5px] after:bg-[#F2C879] after:rounded-full after:transition-[width] after:duration-300 ${
+                  isActive
+                    ? "text-[#F2C879] font-semibold after:w-full"
+                    : "hover:text-amber-300 after:w-0 hover:after:w-full"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
         {/* TOMBOL PESAN SEKARANG DESKTOP */}
@@ -106,30 +208,28 @@ export default function Header({
             href={waUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={`inline-flex items-center gap-2 rounded-full bg-[#FFF8E7] hover:bg-white text-[#3D1E0B] font-bold shadow-md shadow-black/20 border border-amber-200/70 transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
-              isScrolled ? "px-4 py-2 text-xs" : "px-5 py-2.5 text-xs lg:text-sm"
+            className={`inline-flex items-center gap-2 rounded-full bg-[#FFF8E7] hover:bg-white text-[#2A1508] font-bold shadow-md shadow-black/20 border border-[#E8D2B0] transition-[transform,background-color,padding] duration-200 hover:-translate-y-0.5 active:scale-95 ${
+              useCapsule ? "px-4 py-2 text-xs" : "px-5 py-2.5 text-xs lg:text-sm"
             }`}
           >
-            <span>Pesan Sekarang</span>
-            <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 16 16">
-              <path
-                fillRule="evenodd"
-                d="M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8"
-              />
+            <svg className="w-3.5 h-3.5 fill-emerald-600 shrink-0" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.016-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232" />
             </svg>
+            <span>Pesan Sekarang</span>
           </a>
         </div>
 
         {/* HAMBURGER MOBILE */}
         <button
-          onClick={() => setIsMenuOpen(!isMenuOpen)}
+          onClick={() => setIsMenuOpen((prev) => !prev)}
           type="button"
-          aria-label="Toggle Menu"
+          aria-label={isMenuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
           aria-expanded={isMenuOpen}
-          className="inline-flex items-center justify-center p-2 rounded-full bg-white/10 border border-white/15 text-amber-100 hover:bg-white/20 focus:outline-none md:hidden transition-colors"
+          aria-controls="mobile-navigation"
+          className="inline-flex items-center justify-center p-2 rounded-full bg-white/10 border border-amber-300/20 text-amber-100 hover:bg-white/20 focus:outline-none md:hidden transition-colors cursor-pointer"
         >
           {isMenuOpen ? (
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -138,7 +238,7 @@ export default function Header({
               />
             </svg>
           ) : (
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -153,34 +253,55 @@ export default function Header({
       {/* DROPDOWN MOBILE */}
       {isMenuOpen && (
         <div
-          className={`md:hidden mx-auto bg-[#1C0D05]/96 backdrop-blur-xl border border-amber-500/20 px-5 pt-4 pb-5 shadow-2xl transition-all ${
-            isScrolled ? "max-w-5xl mt-2.5 rounded-2xl" : "mt-3 rounded-2xl"
+          id="mobile-navigation"
+          className={`md:hidden mx-auto bg-[#1C0D05]/98 border border-amber-300/20 px-5 pt-4 pb-5 shadow-2xl ${
+            useCapsule ? "max-w-5xl mt-2.5 rounded-[1.5rem]" : "mt-3 rounded-[1.5rem]"
           }`}
         >
-          <ul className="flex flex-col gap-1.5 font-medium text-amber-50 text-sm">
-            {navLinks.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  onClick={() => setIsMenuOpen(false)}
-                  className="block py-2.5 px-3.5 rounded-xl hover:bg-white/10 transition-colors"
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-            <li className="pt-2">
+          <ul className="flex flex-col gap-1 font-medium text-amber-50 text-sm">
+            {navLinks.map((item) => {
+              const isActive = effectiveActive === item.key;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={() => setIsMenuOpen(false)}
+                    className={`flex items-center justify-between py-2.5 px-3.5 rounded-xl transition-colors ${
+                      isActive
+                        ? "bg-amber-400/15 text-[#F2C879] font-semibold"
+                        : "hover:bg-white/10 text-amber-50/90"
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {isActive && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#F2C879]" aria-hidden="true" />
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+            <li className="pt-2.5">
               <a
                 href={waUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setIsMenuOpen(false)}
-                className="block text-center rounded-full bg-[#FFF8E7] py-3 text-sm font-bold text-[#3D1E0B] shadow-md hover:bg-[#F5E6C8]"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FFF8E7] py-3 text-sm font-bold text-[#2A1508] shadow-md hover:bg-white transition-colors"
               >
-                Pesan Sekarang via WhatsApp
+                <svg className="w-4 h-4 fill-emerald-600 shrink-0" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.016-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232" />
+                </svg>
+                <span>Pesan Sekarang via WhatsApp</span>
               </a>
             </li>
           </ul>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-amber-400/15 pt-3 text-[11px] text-amber-200/65">
+            <span className="tabular-nums font-medium">{content.whatsappDisplay}</span>
+            <span className="tabular-nums">
+              {content.footerHoursMorningTime} / {content.footerHoursEveningTime}
+            </span>
+          </div>
         </div>
       )}
     </header>

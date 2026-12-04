@@ -15,6 +15,7 @@ export interface WhyUsSectionData {
   heading: string;
   subheading: string;
   footerLabel: string;
+  sideNote?: string;
   features: WhyUsFeatureItem[];
 }
 
@@ -29,11 +30,13 @@ export interface AboutSectionData {
   heading: string;
   subheading: string;
   imageUrl?: string;
+  watermarkText?: string;
   philosophyLabel: string;
   philosophyTitle: string;
   philosophyParagraph1: string;
   philosophyParagraph2: string;
   highlights: string[];
+  quoteCategoryLabel?: string;
   quoteText: string;
   quoteAuthor: string;
   quoteRole: string;
@@ -98,10 +101,37 @@ export interface LocationsSectionData {
   badge: string;
   heading: string;
   subheading: string;
+  reservationBadge?: string;
   reservationTitle: string;
   reservationDesc: string;
   reservationCtaLabel: string;
   locations: LocationItemData[];
+}
+
+export interface IntroSectionData {
+  enabled: boolean;
+  motionBlurEnabled: boolean;
+  soundEnabled: boolean;
+  silhouetteText: string;
+  headline: string;
+  subheadline: string;
+  voiceText: string;
+  logoCaption: string;
+}
+
+export interface ArticlesSectionData {
+  badge: string;
+  heading: string;
+  subheading: string;
+}
+
+export interface FooterOrderSectionData {
+  orderBadge: string;
+  orderHeading: string;
+  orderSubheading: string;
+  orderCtaLabel: string;
+  hoursNote: string;
+  copyrightTagline: string;
 }
 
 export const DEFAULT_CMS_DATA = {
@@ -144,6 +174,7 @@ export const DEFAULT_CMS_DATA = {
     subheading:
       "Dedikasi kami menjaga standar cita rasa autentik Ponorogo terbaik di setiap tusukan.",
     footerLabel: "Standar Mutu Mas Yudi",
+    sideNote: "Resep keluarga, dijaga setiap hari",
     features: [
       {
         id: "sayat-pipih",
@@ -177,6 +208,7 @@ export const DEFAULT_CMS_DATA = {
     subheading:
       "Kisah di balik kelembutan daging dan bumbu rempah khas yang membuat Sate Mas Yudi selalu dirindukan.",
     imageUrl: "",
+    watermarkText: "PONOROGO",
     philosophyLabel: "Filosofi Sate Asli Ponorogo",
     philosophyTitle: "Bukan Sekadar Sate Biasa, Ini Perjalanan Rasa Turun-Temurun",
     philosophyParagraph1:
@@ -188,6 +220,7 @@ export const DEFAULT_CMS_DATA = {
       "Marinasi Rempah Tradisi",
       "Bumbu Kacang Halus",
     ],
+    quoteCategoryLabel: "Catatan Peracik",
     quoteText:
       "Kenikmatan sate sejati ada pada kelembutan daging dan kematangan bumbu yang merata. Kami menjaga resep asli keluarga agar setiap gigitan membawa kehangatan Ponorogo langsung ke meja Anda.",
     quoteAuthor: "Mas Yudi",
@@ -327,6 +360,7 @@ export const DEFAULT_CMS_DATA = {
     heading: "Kunjungi Lapak atau Ambil Pesanan",
     subheading:
       "Tersedia dua titik operasional dengan panduan rute Google Maps resmi untuk memudahkan perjalanan Anda.",
+    reservationBadge: "Reservasi & Rombongan",
     reservationTitle: "Rencana Makan di Lapak Pacet Bersama Rombongan?",
     reservationDesc:
       "Disarankan melakukan reservasi beberapa jam sebelumnya agar ketersediaan porsi sate dan tempat duduk disiapkan maksimal.",
@@ -367,10 +401,58 @@ export const DEFAULT_CMS_DATA = {
       },
     ],
   } satisfies LocationsSectionData,
+  introSection: {
+    enabled: true,
+    motionBlurEnabled: true,
+    soundEnabled: false,
+    silhouetteText: "PONOROGO • SATE AYAM • MAS YUDI • BUMBU KACANG SANGRAI",
+    headline: "",
+    subheadline: "Enak, Empuk & Mengenyangkan",
+    voiceText: "Enak, empuk, dan mengenyangkan!",
+    logoCaption: "Cita Rasa Warisan Asli Ponorogo",
+  } satisfies IntroSectionData,
+  articlesSection: {
+    badge: "Artikel & Informasi",
+    heading: "Kabar Terbaru & Cerita Dapur",
+    subheading:
+      "Catatan kuliner, info promo musiman, dan cerita di balik proses pembuatan Sate Ayam Ponorogo Mas Yudi.",
+  } satisfies ArticlesSectionData,
+  footerOrderSection: {
+    orderBadge: "Pesan Langsung",
+    orderHeading: "Sate hangat, siap dibungkus atau disantap di tempat.",
+    orderSubheading:
+      "Hubungi WhatsApp kami untuk pesanan bungkus, oleh-oleh besek, atau reservasi rombongan.",
+    orderCtaLabel: "Pesan via WhatsApp",
+    hoursNote: "Jam dapat berubah pada hari libur atau momen khusus.",
+    copyrightTagline: "Dibuat dengan rasa & kehangatan.",
+  } satisfies FooterOrderSectionData,
 };
+
+export interface CmsExtrasPayload {
+  introSection?: Partial<IntroSectionData>;
+  articlesSection?: Partial<ArticlesSectionData>;
+  footerOrderSection?: Partial<FooterOrderSectionData>;
+}
+
+export function extractCmsExtras(rawWhyUs: unknown): CmsExtrasPayload {
+  if (!rawWhyUs || typeof rawWhyUs !== "object") return {};
+  const extras = (rawWhyUs as Record<string, unknown>)._extras;
+  if (!extras || typeof extras !== "object") return {};
+  return extras as CmsExtrasPayload;
+}
+
+export function stripWhyUsExtras(rawWhyUs: unknown): Record<string, unknown> | undefined {
+  if (!rawWhyUs || typeof rawWhyUs !== "object") return undefined;
+  const clone = { ...(rawWhyUs as Record<string, unknown>) };
+  delete clone._extras;
+  return clone;
+}
 
 export function mergeWithDefaults(row: Record<string, unknown> | null | undefined) {
   if (!row) return { ...DEFAULT_CMS_DATA };
+
+  const extras = extractCmsExtras(row.whyUsSection);
+  const cleanWhyUs = stripWhyUsExtras(row.whyUsSection);
 
   return {
     id: row.id as number | undefined,
@@ -413,10 +495,9 @@ export function mergeWithDefaults(row: Record<string, unknown> | null | undefine
       DEFAULT_CMS_DATA.footerHoursEveningLabel,
     footerHoursEveningTime:
       (row.footerHoursEveningTime as string) || DEFAULT_CMS_DATA.footerHoursEveningTime,
-    whyUsSection:
-      row.whyUsSection && typeof row.whyUsSection === "object"
-        ? { ...DEFAULT_CMS_DATA.whyUsSection, ...(row.whyUsSection as object) }
-        : DEFAULT_CMS_DATA.whyUsSection,
+    whyUsSection: cleanWhyUs
+      ? { ...DEFAULT_CMS_DATA.whyUsSection, ...cleanWhyUs }
+      : DEFAULT_CMS_DATA.whyUsSection,
     aboutSection:
       row.aboutSection && typeof row.aboutSection === "object"
         ? { ...DEFAULT_CMS_DATA.aboutSection, ...(row.aboutSection as object) }
@@ -435,6 +516,18 @@ export function mergeWithDefaults(row: Record<string, unknown> | null | undefine
             ...(row.locationsSection as object),
           }
         : DEFAULT_CMS_DATA.locationsSection,
+    introSection: {
+      ...DEFAULT_CMS_DATA.introSection,
+      ...(extras.introSection ?? {}),
+    },
+    articlesSection: {
+      ...DEFAULT_CMS_DATA.articlesSection,
+      ...(extras.articlesSection ?? {}),
+    },
+    footerOrderSection: {
+      ...DEFAULT_CMS_DATA.footerOrderSection,
+      ...(extras.footerOrderSection ?? {}),
+    },
     updatedAt: row.updatedAt as string | undefined,
   };
 }

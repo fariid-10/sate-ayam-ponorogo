@@ -1,6 +1,6 @@
 import type { LandingCmsContent } from "@/types/tenant";
 
-export const DEFAULT_CMS_DATA: LandingCmsContent = {
+export const DEFAULT_CMS_DATA = {
   storeId: "sate-mas-yudi",
   storeName: "Sate Ayam Ponorogo Mas Yudi",
   logoUrl: "/logo.png",
@@ -40,6 +40,7 @@ export const DEFAULT_CMS_DATA: LandingCmsContent = {
     subheading:
       "Dedikasi kami menjaga standar cita rasa autentik Ponorogo terbaik di setiap tusukan.",
     footerLabel: "Standar Mutu Mas Yudi",
+    sideNote: "Resep keluarga, dijaga setiap hari",
     features: [
       {
         id: "sayat-pipih",
@@ -73,6 +74,7 @@ export const DEFAULT_CMS_DATA: LandingCmsContent = {
     subheading:
       "Kisah di balik kelembutan daging dan bumbu rempah khas yang membuat Sate Mas Yudi selalu dirindukan.",
     imageUrl: "",
+    watermarkText: "PONOROGO",
     philosophyLabel: "Filosofi Sate Asli Ponorogo",
     philosophyTitle: "Bukan Sekadar Sate Biasa, Ini Perjalanan Rasa Turun-Temurun",
     philosophyParagraph1:
@@ -84,6 +86,7 @@ export const DEFAULT_CMS_DATA: LandingCmsContent = {
       "Marinasi Rempah Tradisi",
       "Bumbu Kacang Halus",
     ],
+    quoteCategoryLabel: "Catatan Peracik",
     quoteText:
       "Kenikmatan sate sejati ada pada kelembutan daging dan kematangan bumbu yang merata. Kami menjaga resep asli keluarga agar setiap gigitan membawa kehangatan Ponorogo langsung ke meja Anda.",
     quoteAuthor: "Mas Yudi",
@@ -223,6 +226,7 @@ export const DEFAULT_CMS_DATA: LandingCmsContent = {
     heading: "Kunjungi Lapak atau Ambil Pesanan",
     subheading:
       "Tersedia dua titik operasional dengan panduan rute Google Maps resmi untuk memudahkan perjalanan Anda.",
+    reservationBadge: "Reservasi & Rombongan",
     reservationTitle: "Rencana Makan di Lapak Pacet Bersama Rombongan?",
     reservationDesc:
       "Disarankan melakukan reservasi beberapa jam sebelumnya agar ketersediaan porsi sate dan tempat duduk disiapkan maksimal.",
@@ -263,7 +267,32 @@ export const DEFAULT_CMS_DATA: LandingCmsContent = {
       },
     ],
   },
-};
+  introSection: {
+    enabled: true,
+    motionBlurEnabled: true,
+    soundEnabled: false,
+    silhouetteText: "PONOROGO • SATE AYAM • MAS YUDI • BUMBU KACANG SANGRAI",
+    headline: "",
+    subheadline: "Enak, Empuk & Mengenyangkan",
+    voiceText: "Enak, empuk, dan mengenyangkan!",
+    logoCaption: "Cita Rasa Warisan Asli Ponorogo",
+  },
+  articlesSection: {
+    badge: "Artikel & Informasi",
+    heading: "Kabar Terbaru & Cerita Dapur",
+    subheading:
+      "Catatan kuliner, info promo musiman, dan cerita di balik proses pembuatan Sate Ayam Ponorogo Mas Yudi.",
+  },
+  footerOrderSection: {
+    orderBadge: "Pesan Langsung",
+    orderHeading: "Sate hangat, siap dibungkus atau disantap di tempat.",
+    orderSubheading:
+      "Hubungi WhatsApp kami untuk pesanan bungkus, oleh-oleh besek, atau reservasi rombongan.",
+    orderCtaLabel: "Pesan via WhatsApp",
+    hoursNote: "Jam dapat berubah pada hari libur atau momen khusus.",
+    copyrightTagline: "Dibuat dengan rasa & kehangatan.",
+  },
+} satisfies LandingCmsContent;
 
 export function normalizeWhatsAppDigits(raw: string): string {
   const digits = (raw || "").replace(/\D/g, "");

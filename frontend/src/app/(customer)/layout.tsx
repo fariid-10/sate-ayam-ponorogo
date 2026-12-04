@@ -1,9 +1,65 @@
+import type { Metadata } from "next";
 import Header from "@/components/customer/Header";
 import Footer from "@/components/customer/Footer";
 import FloatingWhatsApp from "@/components/customer/FloatingWhatsApp";
 import { getPublicWebsiteData } from "@/lib/cmsServer";
 
 export const dynamic = "force-dynamic";
+
+const SITE_BASE_URL = "https://sateayamponorogomasyudi.com";
+
+function toAbsoluteUrl(pathOrUrl: string): string {
+  if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
+  return `${SITE_BASE_URL}${pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`}`;
+}
+
+function parseHoursRange(
+  raw: string | undefined,
+  fallbackOpens: string,
+  fallbackCloses: string
+): { opens: string; closes: string } {
+  if (!raw) return { opens: fallbackOpens, closes: fallbackCloses };
+  const matches = raw.match(/\b(\d{1,2})[.:](\d{2})\b/g);
+  if (!matches || matches.length < 2) {
+    return { opens: fallbackOpens, closes: fallbackCloses };
+  }
+  const normalizeTime = (token: string) => {
+    const [hh, mm] = token.replace(".", ":").split(":");
+    return `${hh.padStart(2, "0")}:${mm}`;
+  };
+  return {
+    opens: normalizeTime(matches[0]),
+    closes: normalizeTime(matches[1]),
+  };
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { content } = await getPublicWebsiteData();
+  const title = content.heroTagline
+    ? `${content.storeName} | ${content.heroTagline}`
+    : content.storeName;
+  const description = content.heroDesc;
+  const ogImage = toAbsoluteUrl(content.heroImageUrl || "/main-bg.jpg");
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title: content.storeName,
+      description,
+      url: SITE_BASE_URL,
+      siteName: content.storeName,
+      locale: "id_ID",
+      type: "website",
+      images: [
+        {
+          url: ogImage,
+          alt: content.storeName,
+        },
+      ],
+    },
+  };
+}
 
 export default async function CustomerLayout({
   children,
@@ -13,10 +69,9 @@ export default async function CustomerLayout({
   const { content, articles } = await getPublicWebsiteData();
   const hasArticles = articles.length > 0;
   const locations = content.locationsSection?.locations || [];
-  const rawLogo = content.logoUrl || "/logo.png";
-  const schemaLogo = /^https?:\/\//i.test(rawLogo)
-    ? rawLogo
-    : `https://sateayamponorogomasyudi.com${rawLogo.startsWith("/") ? rawLogo : `/${rawLogo}`}`;
+  const schemaLogo = toAbsoluteUrl(content.logoUrl || "/logo.png");
+  const morningHours = parseHoursRange(content.footerHoursMorningTime, "08:00", "17:00");
+  const eveningHours = parseHoursRange(content.footerHoursEveningTime, "17:00", "22:00");
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -45,8 +100,8 @@ export default async function CustomerLayout({
           "Saturday",
           "Sunday",
         ],
-        opens: "08:00",
-        closes: "15:00",
+        opens: morningHours.opens,
+        closes: morningHours.closes,
       },
       {
         "@type": "OpeningHoursSpecification",
@@ -59,8 +114,8 @@ export default async function CustomerLayout({
           "Saturday",
           "Sunday",
         ],
-        opens: "17:00",
-        closes: "22:00",
+        opens: eveningHours.opens,
+        closes: eveningHours.closes,
       },
     ],
   };

@@ -23,7 +23,7 @@ function buildCharcoalSizzleBuffer(ctx: AudioContext, durationSec: number): Audi
   return buffer;
 }
 
-function speakWarmGreeting(storeName: string) {
+function speakWarmGreeting(storeName: string, voiceText?: string) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
 
   if (speechTimerId) {
@@ -36,7 +36,8 @@ function speakWarmGreeting(storeName: string) {
     synth.cancel();
 
     const cleanStore = storeName.trim() || "Sate Ayam Ponorogo Mas Yudi";
-    const phrase = `${cleanStore}. Enak, empuk, dan mengenyangkan!`;
+    const cleanVoice = (voiceText ?? "").trim() || "Enak, empuk, dan mengenyangkan!";
+    const phrase = `${cleanStore}. ${cleanVoice}`;
     const utter = new SpeechSynthesisUtterance(phrase);
     utter.lang = "id-ID";
     utter.rate = 0.95;
@@ -99,7 +100,8 @@ export function stopSateIntroAudio() {
 }
 
 export async function playSateIntroAudio(
-  storeName = "Sate Ayam Ponorogo Mas Yudi"
+  storeName = "Sate Ayam Ponorogo Mas Yudi",
+  voiceText = "Enak, empuk, dan mengenyangkan!"
 ): Promise<"playing" | "blocked"> {
   if (typeof window === "undefined") return "blocked";
 
@@ -185,7 +187,7 @@ export async function playSateIntroAudio(
     });
 
     // 3. Spoken Indonesian slogan
-    speakWarmGreeting(storeName);
+    speakWarmGreeting(storeName, voiceText);
 
     return "playing";
   } catch {

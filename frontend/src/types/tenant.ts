@@ -29,6 +29,7 @@ export interface WhyUsSectionContent {
   heading: string;
   subheading: string;
   footerLabel: string;
+  sideNote?: string;
   features: WhyUsFeatureItem[];
 }
 
@@ -43,11 +44,13 @@ export interface AboutSectionContent {
   heading: string;
   subheading: string;
   imageUrl?: string;
+  watermarkText?: string;
   philosophyLabel: string;
   philosophyTitle: string;
   philosophyParagraph1: string;
   philosophyParagraph2: string;
   highlights: string[];
+  quoteCategoryLabel?: string;
   quoteText: string;
   quoteAuthor: string;
   quoteRole: string;
@@ -112,10 +115,37 @@ export interface LocationsSectionContent {
   badge: string;
   heading: string;
   subheading: string;
+  reservationBadge?: string;
   reservationTitle: string;
   reservationDesc: string;
   reservationCtaLabel: string;
   locations: LocationItemContent[];
+}
+
+export interface IntroSectionContent {
+  enabled: boolean;
+  motionBlurEnabled: boolean;
+  soundEnabled: boolean;
+  silhouetteText: string;
+  headline: string;
+  subheadline: string;
+  voiceText: string;
+  logoCaption: string;
+}
+
+export interface ArticlesSectionContent {
+  badge: string;
+  heading: string;
+  subheading: string;
+}
+
+export interface FooterOrderSectionContent {
+  orderBadge: string;
+  orderHeading: string;
+  orderSubheading: string;
+  orderCtaLabel: string;
+  hoursNote: string;
+  copyrightTagline: string;
 }
 
 export interface LandingCmsContent {
@@ -147,6 +177,9 @@ export interface LandingCmsContent {
   aboutSection: AboutSectionContent;
   menuShowcaseSection: MenuShowcaseSectionContent;
   locationsSection: LocationsSectionContent;
+  introSection?: IntroSectionContent;
+  articlesSection?: ArticlesSectionContent;
+  footerOrderSection?: FooterOrderSectionContent;
   updatedAt?: string;
 }
 
