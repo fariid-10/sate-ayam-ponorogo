@@ -1,0 +1,44 @@
+name: CI & Build Verification
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  verify-monorepo:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Backend Dependencies
+        working-directory: backend
+        run: npm install
+
+      - name: Generate Prisma Client & Build Backend
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://sate_user:sate_secret_2026@localhost:5432/sate_ponorogo_db?schema=public
+        run: |
+          npm run prisma:generate
+          npm run typecheck
+          npm run build
+
+      - name: Install Frontend Dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint, Typecheck & Build Frontend
+        working-directory: frontend
+        run: |
+          npm run typecheck
+          npm run lint
+          npm run build

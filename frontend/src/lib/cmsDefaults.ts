@@ -1,0 +1,288 @@
+import type { LandingCmsContent } from "@/types/tenant";
+
+export const DEFAULT_CMS_DATA: LandingCmsContent = {
+  storeId: "sate-mas-yudi",
+  storeName: "Sate Ayam Ponorogo Mas Yudi",
+  logoUrl: "/logo.png",
+  heroImageUrl: "/main-bg.jpg",
+  heroTagline: "Cita Rasa Autentik Jawa Timur",
+  heroTitle: "Sate Ayam Ponorogo",
+  heroTitleHighlight: "Mas Yudi",
+  heroDesc:
+    "Daging diiris pipih memanjang khas Ponorogo yang lembut, dimarinasi bumbu rempah tradisi dan disiram bumbu kacang gurih beraroma sangrai otentik.",
+  heroPrimaryCtaLabel: "Pesan Sekarang via WA",
+  heroSecondaryCtaLabel: "Lihat Pilihan Menu",
+  heroHighlights: [
+    "100% Daging Ayam Pilihan",
+    "Bumbu Kacang Halus Sangrai",
+    "Kemasan Besek & Acara",
+  ],
+  whatsappNo: "6285850125627",
+  whatsappDisplay: "+62 858-5012-5627",
+  whatsappDefaultMessage:
+    "Halo Mas Yudi, saya mau pesan Sate Ayam Ponorogo dari website.",
+  whatsappReservationMessage:
+    "Halo Mas Yudi, saya mau reservasi tempat makan sate di Pacet bersama rombongan.",
+  alamatRumah:
+    "Perum. Grand Mansion B4 No.50 Kalipuro, Pungging, Mojosari, Mojokerto, Jawa Timur",
+  alamatLapak:
+    "Lapak Sate Ponorogo Mas Yudi, Kawasan Wisata Pacet, Mojokerto, Jawa Timur",
+  mapsPacet: "https://maps.app.goo.gl/qQEKK8RTYV8iDsER6",
+  footerDesc:
+    "Sate ayam khas Ponorogo dengan daging empuk pilihan, diolah dengan rempah-rempah khusus sehingga mempunyai cita rasa khas dan autentik.",
+  footerHoursMorningLabel: "Pagi",
+  footerHoursMorningTime: "08.00 - 17.00",
+  footerHoursEveningLabel: "Malam",
+  footerHoursEveningTime: "17.00 - 22.00",
+  whyUsSection: {
+    badge: "Keunggulan Kami",
+    heading: "Mengapa Pilih Sate Mas Yudi?",
+    subheading:
+      "Dedikasi kami menjaga standar cita rasa autentik Ponorogo terbaik di setiap tusukan.",
+    footerLabel: "Standar Mutu Mas Yudi",
+    features: [
+      {
+        id: "sayat-pipih",
+        badge: "Tekstur Juara",
+        title: "Daging Sayat Pipih",
+        benefit: "Empuk & Matang Merata",
+        description:
+          "Dipotong pipih memanjang khas Ponorogo dengan teknik fillet presisi, menghasilkan tekstur daging yang empuk, tidak alot, dan bumbu meresap sempurna hingga ke dalam.",
+      },
+      {
+        id: "rempah-marinasi",
+        badge: "Resep Warisan",
+        title: "Rempah Marinasi Meresap",
+        benefit: "Racikan Bumbu Tradisi",
+        description:
+          "Sebelum dibakar di atas arang, setiap tusuk daging dimarinasi dengan racikan rempah rahasia keluarga. Gurih bumbunya merata dan terasa nikmat di setiap gigitan.",
+      },
+      {
+        id: "bumbu-kacang",
+        badge: "Racikan Khas",
+        title: "Bumbu Kacang Halus Sangrai",
+        benefit: "Kental, Lembut & Legit",
+        description:
+          "Kacang tanah pilihan disangrai dan digiling halus hingga lembut berkrim. Paduan rasa manis dan gurihnya pas seimbang, beraroma sangrai otentik tanpa minyak berlebih.",
+      },
+    ],
+  },
+  aboutSection: {
+    badge: "Tentang Kami & Cerita Tradisi",
+    heading: "Merawat Resep Warisan Asli Ponorogo",
+    subheading:
+      "Kisah di balik kelembutan daging dan bumbu rempah khas yang membuat Sate Mas Yudi selalu dirindukan.",
+    imageUrl: "",
+    philosophyLabel: "Filosofi Sate Asli Ponorogo",
+    philosophyTitle: "Bukan Sekadar Sate Biasa, Ini Perjalanan Rasa Turun-Temurun",
+    philosophyParagraph1:
+      "Berbeda dari sate ayam pada umumnya yang dipotong dadu tebal, Sate Ayam Ponorogo Mas Yudi mempertahankan tradisi luhur berupa teknik sayat pipih memanjang.",
+    philosophyParagraph2:
+      "Teknik fillet ini memungkinkan daging menyerap cairan bumbu marinasi rempah hingga ke serat terdalam sebelum dibakar di atas arang batok kelapa. Hasilnya, daging matang merata tanpa ada bagian luar yang gosong namun bagian dalam masih mentah.",
+    highlights: [
+      "Tanpa Lemak Berlebih",
+      "Marinasi Rempah Tradisi",
+      "Bumbu Kacang Halus",
+    ],
+    quoteText:
+      "Kenikmatan sate sejati ada pada kelembutan daging dan kematangan bumbu yang merata. Kami menjaga resep asli keluarga agar setiap gigitan membawa kehangatan Ponorogo langsung ke meja Anda.",
+    quoteAuthor: "Mas Yudi",
+    quoteRole: "Pemilik & Peracik Resep",
+    quoteBadge: "Resep Asli Ponorogo",
+    steps: [
+      {
+        step: "01",
+        title: "Daging Segar Pilihan",
+        desc: "Dipilih dari daging dada dan paha ayam segar setiap hari, tanpa campuran lemak berlebih atau kulit sisa.",
+      },
+      {
+        step: "02",
+        title: "Sayat Pipih Memanjang",
+        desc: "Teknik sayat fillet khas Ponorogo yang presisi agar tekstur daging empuk merata dan mudah menyerap bumbu marinasi.",
+      },
+      {
+        step: "03",
+        title: "Marinasi Rempah Tradisi",
+        desc: "Perendaman dengan racikan bumbu rempah rahasia keluarga sebelum dibakar di atas bara arang batok kelapa.",
+      },
+      {
+        step: "04",
+        title: "Bumbu Kacang Halus Sangrai",
+        desc: "Kacang tanah sangrai digiling lembut berkrim dengan rasa manis-gurih khas yang harum menggugah selera.",
+      },
+    ],
+  },
+  menuShowcaseSection: {
+    badge: "Daftar Menu Pilihan",
+    heading: "Varian Sate Mas Yudi",
+    subheading:
+      "Semua menu disajikan lengkap dengan siraman bumbu kacang sangrai lembut, sambal segar, dan irisan bawang merah khas Ponorogo.",
+    featuredBadge: "Cita Rasa Otentik",
+    featuredImageBadge: "Dibakar Segar Setiap Pesanan",
+    featuredImageUrl: "/ko.jpg",
+    featuredTitle: "Disajikan Hangat dengan Siraman Bumbu Kacang Halus Lembut",
+    featuredDescription:
+      "Daging ayam diiris pipih memanjang khas Ponorogo dan dimarinasi bumbu sebelum dibakar. Bumbu kacangnya bertekstur kental halus dengan aroma wangi sangrai alami yang gurih-manis pas.",
+    featuredTags: [
+      "Tersedia Lontong & Nasi",
+      "Bumbu Kacang Terpisah untuk Takeaway",
+    ],
+    cateringBadge: "Pesanan Khusus & Oleh-Oleh",
+    cateringHeading: "Paket Besek Bambu & Catering Acara",
+    cateringSubheading:
+      "Kemasan bersih, rapi, dan tradisional untuk buah tangan perjalanan atau sajian pesta keluarga Anda.",
+    menus: [
+      {
+        id: "daging",
+        title: "Sate Daging Full",
+        badge: "Best Seller",
+        category: "favorite",
+        portionText: "10 Tusuk / Porsi",
+        tagline: "100% Daging Dada & Paha Pilihan",
+        description:
+          "Irisan daging ayam murni dipotong pipih memanjang khas Ponorogo. Sangat empuk, bebas gajih, dan bumbu rempahnya meresap sempurna hingga ke dalam serat.",
+        basePriceNote:
+          "Lengkap bumbu kacang halus, sambal pedas & irisan bawang merah",
+        waText:
+          "Halo Mas Yudi, saya mau pesan Sate Daging Full. Boleh info harga dan minimal ordernya?",
+      },
+      {
+        id: "campur",
+        title: "Sate Campur (Spesial)",
+        badge: "Paling Diminati",
+        category: "favorite",
+        portionText: "10 Tusuk / Porsi",
+        tagline: "Kombinasi Daging + Kulit + Jeroan",
+        description:
+          "Pilihan komplit untuk mencicipi semua varian! Perpaduan daging empuk, kulit kenyal gurih, serta hati & ampela lezat dalam satu piring hangat.",
+        basePriceNote:
+          "Komposisi tusukan dapat disesuaikan dengan selera pesanan Anda",
+        waText:
+          "Halo Mas Yudi, saya mau pesan Sate Campur (Daging + Kulit + Jeroan). Boleh info harga per porsinya?",
+      },
+      {
+        id: "kulit",
+        title: "Sate Kulit",
+        badge: "Favorit Gurih",
+        category: "regular",
+        portionText: "10 Tusuk / Porsi",
+        tagline: "Kenyal, Gurih & Bumbu Meresap",
+        description:
+          "Tusukan full kulit ayam segar yang dibersihkan higienis, dimarinasi rempah, dan dibakar harum menggoda tanpa tekstur alot atau bau amis.",
+        basePriceNote:
+          "Tekstur kenyal pas berpadu bumbu kacang legit khas Ponorogo",
+        waText:
+          "Halo Mas Yudi, saya mau pesan Sate Kulit. Apakah masih tersedia malam ini?",
+      },
+      {
+        id: "jeroan",
+        title: "Sate Jeroan (Hati & Ampela)",
+        badge: "Khas Tradisi",
+        category: "regular",
+        portionText: "10 Tusuk / Porsi",
+        tagline: "Higienis, Segar & Bebas Amis",
+        description:
+          "Hati dan ampela ayam segar diolah khusus dengan rempah penetral aroma. Menghasilkan rasa gurih mantap khas bumbu tradisional Jawa Timur.",
+        basePriceNote: "Diolah segar setiap hari dengan standar higienis keluarga",
+        waText:
+          "Halo Mas Yudi, saya mau pesan Sate Jeroan (Hati & Ampela). Apakah masih ada?",
+      },
+    ],
+    cateringPackages: [
+      {
+        id: "besek",
+        title: "Besek Bambu Tradisional",
+        tag: "Oleh-Oleh Khas",
+        description:
+          "Dikemas rapi dalam besek anyaman bambu alami beralas daun pisang dengan bumbu kacang terpisah. Sangat aman dan higienis untuk perjalanan jauh.",
+        waText:
+          "Halo Mas Yudi, saya mau pesan Sate Kemasan Besek Bambu Tradisional untuk oleh-oleh.",
+      },
+      {
+        id: "box",
+        title: "Paket Box Rapat & Gathering",
+        tag: "Praktis & Rapi",
+        description:
+          "Paket makan satuan berisi sate ayam, lontong/nasi, bumbu kacang gurih, sambal dan alat makan higienis. Siap santap untuk rapat kerja, instansi, dan seminar.",
+        waText:
+          "Halo Mas Yudi, saya mau tanya paket Sate Box Praktis untuk konsumsi rapat/acara kantor.",
+      },
+      {
+        id: "catering",
+        title: "Catering Prasmanan (Live-Grill)",
+        tag: "Pondokan Resepsi",
+        description:
+          "Pondokan sate di pesta pernikahan, syukuran, atau arisan keluarga. Sate dibakar hangat langsung di lokasi acara dengan aroma khas yang memikat tamu undangan.",
+        waText:
+          "Halo Mas Yudi, saya mau konsultasi paket catering live-grill sate untuk acara pernikahan/keluarga.",
+      },
+    ],
+  },
+  locationsSection: {
+    badge: "Lokasi & Google Maps",
+    heading: "Kunjungi Lapak atau Ambil Pesanan",
+    subheading:
+      "Tersedia dua titik operasional dengan panduan rute Google Maps resmi untuk memudahkan perjalanan Anda.",
+    reservationTitle: "Rencana Makan di Lapak Pacet Bersama Rombongan?",
+    reservationDesc:
+      "Disarankan melakukan reservasi beberapa jam sebelumnya agar ketersediaan porsi sate dan tempat duduk disiapkan maksimal.",
+    reservationCtaLabel: "Reservasi Rombongan via WA",
+    locations: [
+      {
+        id: "mojosari",
+        badge: "Sesi Pagi - Siang",
+        time: "08.00 - 15.00 WIB",
+        title: "Pengambilan di Rumah (Mojosari)",
+        subtitle: "Khusus Pick-up & Pesanan Ambil Sendiri",
+        address:
+          "Perum. Grand Mansion B4 No.50 Kalipuro, Pungging, Mojosari, Mojokerto, Jawa Timur",
+        note: "Harap konfirmasi via WhatsApp terlebih dahulu agar sate dibakar hangat & disiapkan tepat waktu saat Anda tiba.",
+        mapsUrl:
+          "https://www.google.com/maps/search/?api=1&query=Perumahan+Grand+Mansion+Pungging+Mojosari+Mojokerto",
+        mapsEmbedUrl:
+          "https://maps.google.com/maps?q=Perumahan%20Grand%20Mansion%20Pungging%20Mojosari%20Mojokerto&t=&z=16&ie=UTF8&iwloc=&output=embed",
+        waText:
+          "Halo Mas Yudi, saya mau konfirmasi ambil pesanan sate di rumah Mojosari.",
+        isPrimary: false,
+      },
+      {
+        id: "pacet",
+        badge: "Sesi Sore - Malam",
+        time: "17.00 - Habis",
+        title: "Lapak Utama Pacet (Dine-in)",
+        subtitle: "Santap di Tempat & Bungkus (Takeaway)",
+        address:
+          "Lapak Sate Ponorogo Mas Yudi, Kawasan Wisata Pacet, Mojokerto, Jawa Timur",
+        note: "Nikmati sate ayam bakar hangat langsung di tempat dengan suasana udara sejuk khas pegunungan Pacet.",
+        mapsUrl: "https://maps.app.goo.gl/qQEKK8RTYV8iDsER6",
+        mapsEmbedUrl:
+          "https://maps.google.com/maps?q=Pacet%2C%20Mojokerto%2C%20Jawa%20Timur&t=&z=16&ie=UTF8&iwloc=&output=embed",
+        waText:
+          "Halo Mas Yudi, apakah lapak sate di Pacet malam ini buka? Saya berencana mampir.",
+        isPrimary: true,
+      },
+    ],
+  },
+};
+
+export function normalizeWhatsAppDigits(raw: string): string {
+  const digits = (raw || "").replace(/\D/g, "");
+  if (digits.startsWith("0")) {
+    return `62${digits.slice(1)}`;
+  }
+  return digits || "6285850125627";
+}
+
+export function buildWhatsAppUrl(phoneDigits: string, text?: string): string {
+  const clean = normalizeWhatsAppDigits(phoneDigits);
+  if (!text || text.trim() === "") {
+    return `https://wa.me/${clean}`;
+  }
+  return `https://wa.me/${clean}?text=${encodeURIComponent(text)}`;
+}
+
+export function buildGoogleMapsEmbedUrl(queryOrAddress: string): string {
+  return `https://maps.google.com/maps?q=${encodeURIComponent(
+    queryOrAddress.trim()
+  )}&t=&z=16&ie=UTF8&iwloc=&output=embed`;
+}

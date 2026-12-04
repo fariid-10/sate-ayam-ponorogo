@@ -1,0 +1,254 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  font-family: var(--font-sans);
+}
+
+/* Offset untuk navigasi scroll sticky navbar di Customer Landing Page */
+section[id] {
+  scroll-margin-top: 80px;
+}
+
+/* ==========================================================================
+   Scoped form controls for Admin & POS layouts (.admin-form-scope)
+   Editorial Monochrome Palette (Neutral Black / White / Gray)
+   ========================================================================== */
+.admin-form-scope input:is([type="text"], [type="email"], [type="password"], [type="number"], [type="date"], [type="search"], [type="url"], [type="tel"]),
+.admin-form-scope select,
+.admin-form-scope textarea {
+  appearance: none;
+  background-color: #ffffff;
+  border-color: #d4d4d4;
+  border-width: 1px;
+  border-style: solid;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: #171717;
+}
+
+.admin-form-scope select {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23525252' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+  background-position: right 0.5rem center;
+  background-repeat: no-repeat;
+  background-size: 1.5em 1.5em;
+  padding-right: 2.5rem;
+}
+
+.admin-form-scope input:is([type="text"], [type="email"], [type="password"], [type="number"], [type="date"], [type="search"], [type="url"], [type="tel"]):focus,
+.admin-form-scope select:focus,
+.admin-form-scope textarea:focus {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  border-color: #171717;
+  box-shadow: 0 0 0 1px #171717;
+}
+
+.admin-form-scope input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: #171717;
+}
+
+/* Native <dialog> modal scroll containment & styling */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgb(23 23 23 / 0.45);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Accessible responsive data table wrapper */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.table-wrapper:focus-visible {
+  outline: 2px solid #171717;
+  outline-offset: -2px;
+}
+
+.data-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+}
+
+.data-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+.data-table tbody th {
+  font-weight: 500;
+  text-align: left;
+}
+
+@container (width < 560px) {
+  .data-table.responsive-stack,
+  .data-table.responsive-stack thead,
+  .data-table.responsive-stack tbody,
+  .data-table.responsive-stack tr,
+  .data-table.responsive-stack th,
+  .data-table.responsive-stack td {
+    display: block;
+  }
+
+  .data-table.responsive-stack thead {
+    display: none;
+  }
+
+  .data-table.responsive-stack tbody tr {
+    margin: 0.75rem;
+    border: 1px solid #e5e5e5;
+    border-radius: 0.75rem;
+    background: #ffffff;
+    overflow: hidden;
+  }
+
+  .data-table.responsive-stack tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: #fafafa;
+    border-bottom: 1px solid #e5e5e5;
+    padding: 0.65rem 0.9rem;
+  }
+
+  .data-table.responsive-stack tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding: 0.5rem 0.9rem;
+    border-bottom: 1px solid #f5f5f5;
+    text-align: right;
+  }
+
+  .data-table.responsive-stack tbody td:last-child {
+    border-bottom: 0;
+  }
+
+  .data-table.responsive-stack tbody td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #737373;
+    text-align: left;
+    flex-shrink: 0;
+  }
+}
+
+/* Accessible Tabs styling */
+.analytics-tablist {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: inline proximity;
+  border-bottom: 1px solid #e5e5e5;
+  gap: 0.25rem;
+}
+
+.analytics-tab {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #737373;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.analytics-tab:hover {
+  color: #171717;
+}
+
+.analytics-tab:focus-visible {
+  outline: 2px solid #171717;
+  outline-offset: -2px;
+  border-radius: 0.375rem;
+}
+
+.analytics-tab[aria-selected="true"] {
+  color: #171717;
+  font-weight: 600;
+}
+
+.analytics-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2px solid #171717;
+}
+
+.analytics-panels {
+  display: grid;
+}
+
+.analytics-panels > [role="tabpanel"] {
+  grid-area: 1 / 1;
+}
+
+/* ==========================================================================
+   Clean Editorial Monochrome Auth Stage (Zero Neon / Zero AI Gradients)
+   ========================================================================== */
+.auth-stage {
+  position: relative;
+  min-height: 100vh;
+  background-color: #f7f7f8;
+  background-image:
+    linear-gradient(to right, rgb(23 23 23 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(23 23 23 / 0.035) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.auth-card {
+  background-color: #ffffff;
+  border: 1px solid #e5e5e5;
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.06), 0 8px 24px -12px rgb(0 0 0 / 0.08);
+}
+
+.auth-input {
+  background-color: #ffffff;
+  border: 1px solid #d4d4d4;
+  color: #171717 !important;
+  font-weight: 500;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.auth-input::placeholder {
+  color: #a3a3a3;
+}
+
+.auth-input:hover {
+  border-color: #a3a3a3;
+}
+
+.auth-input:focus-visible {
+  border-color: #171717;
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px rgb(23 23 23 / 0.15);
+}

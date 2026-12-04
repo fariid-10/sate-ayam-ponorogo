@@ -1,0 +1,297 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  admin
+  kasir
+}
+
+enum InventoryCategory {
+  tusukan
+  bumbu
+  kemasan
+}
+
+enum InventoryUnit {
+  tusuk
+  kg
+  pcs
+}
+
+enum PaymentMethod {
+  Tunai
+  QRIS
+  Transfer
+}
+
+enum StockMutationType {
+  masuk
+  keluar_penjualan
+  produksi_dapur
+  rusak_basi
+}
+
+enum OrderStatus {
+  MENUNGGU_BAYAR
+  DIPROSES
+  SIAP_DIAMBIL
+  SELESAI
+  DIBATALKAN
+}
+
+model User {
+  id              Int           @id @default(autoincrement())
+  storeId         String        @default("sate-mas-yudi") @map("store_id")
+  name            String
+  email           String        @unique
+  emailVerifiedAt DateTime?     @map("email_verified_at")
+  password        String
+  role            UserRole      @default(admin)
+  rememberToken   String?       @map("remember_token")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  sales           Sale[]
+  expenses        Expense[]
+  stockLogs       StockLog[]
+  shifts          CashierShift[]
+
+  @@index([storeId])
+  @@map("users")
+}
+
+model InventoryItem {
+  id                  Int                 @id @default(autoincrement())
+  storeId             String              @default("sate-mas-yudi") @map("store_id")
+  kodeItem            String              @unique @map("kode_item")
+  namaItem            String              @map("nama_item")
+  kategori            InventoryCategory
+  satuan              InventoryUnit
+  stokTersedia        Decimal             @default(0) @db.Decimal(12, 4) @map("stok_tersedia")
+  batasMinimum        Decimal             @default(0) @db.Decimal(12, 4) @map("batas_minimum")
+  hargaModalPerSatuan Int                 @default(0) @map("harga_modal_per_satuan")
+  createdAt           DateTime            @default(now()) @map("created_at")
+  updatedAt           DateTime            @updatedAt @map("updated_at")
+
+  compositions        ProductComposition[]
+  stockLogs           StockLog[]
+
+  @@index([storeId])
+  @@map("inventory_items")
+}
+
+model Product {
+  id           Int                  @id @default(autoincrement())
+  storeId      String               @default("sate-mas-yudi") @map("store_id")
+  namaProduk   String               @map("nama_produk")
+  kategori     String
+  hargaJual    Int                  @map("harga_jual")
+  isActive     Boolean              @default(true) @map("is_active")
+  deskripsi    String?              @db.Text
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+
+  compositions ProductComposition[]
+  saleItems    SaleItem[]
+  orderItems   CustomerOrderItem[]
+
+  @@index([storeId])
+  @@map("products")
+}
+
+model ProductComposition {
+  id              Int           @id @default(autoincrement())
+  productId       Int           @map("product_id")
+  inventoryItemId Int           @map("inventory_item_id")
+  jumlahPakai     Decimal       @db.Decimal(10, 4) @map("jumlah_pakai")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  product         Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, inventoryItemId])
+  @@map("product_compositions")
+}
+
+model Sale {
+  id               Int           @id @default(autoincrement())
+  storeId          String        @default("sate-mas-yudi") @map("store_id")
+  userId           Int           @map("user_id")
+  nomorInvoice     String        @unique @map("nomor_invoice")
+  tanggalTransaksi DateTime      @db.Date @map("tanggal_transaksi")
+  totalPemasukan   Int           @map("total_pemasukan")
+  metodePembayaran PaymentMethod @map("metode_pembayaran")
+  catatan          String?
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  user             User          @relation(fields: [userId], references: [id])
+  items            SaleItem[]
+
+  @@index([tanggalTransaksi])
+  @@index([storeId])
+  @@map("sales")
+}
+
+model SaleItem {
+  id          Int      @id @default(autoincrement())
+  saleId      Int      @map("sale_id")
+  productId   Int      @map("product_id")
+  qtyTerjual  Int      @map("qty_terjual")
+  hargaSatuan Int      @map("harga_satuan")
+  subtotal    Int
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  sale        Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id])
+
+  @@map("sale_items")
+}
+
+model Expense {
+  id                 Int      @id @default(autoincrement())
+  storeId            String   @default("sate-mas-yudi") @map("store_id")
+  userId             Int      @map("user_id")
+  namaPengeluaran    String   @map("nama_pengeluaran")
+  kategori           String
+  nominal            Int
+  tanggalPengeluaran DateTime @db.Date @map("tanggal_pengeluaran")
+  keterangan         String?  @db.Text
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  user               User     @relation(fields: [userId], references: [id])
+
+  @@index([tanggalPengeluaran])
+  @@index([storeId])
+  @@map("expenses")
+}
+
+model StockLog {
+  id              Int               @id @default(autoincrement())
+  inventoryItemId Int               @map("inventory_item_id")
+  userId          Int               @map("user_id")
+  jenisMutasi     StockMutationType @map("jenis_mutasi")
+  jumlah          Decimal           @db.Decimal(12, 4)
+  keterangan      String?
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  inventoryItem   InventoryItem     @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  user            User              @relation(fields: [userId], references: [id])
+
+  @@map("stock_logs")
+}
+
+model CustomerOrder {
+  id               Int                 @id @default(autoincrement())
+  storeId          String              @default("sate-mas-yudi") @map("store_id")
+  nomorAntrean     String              @unique @map("nomor_antrean")
+  namaPelanggan    String              @map("nama_pelanggan")
+  noWhatsapp       String?             @map("no_whatsapp")
+  tipePesanan      String              @default("Dine-in") @map("tipe_pesanan")
+  metodePembayaran PaymentMethod       @default(QRIS) @map("metode_pembayaran")
+  statusPesanan    OrderStatus         @default(MENUNGGU_BAYAR) @map("status_pesanan")
+  statusBayar      Boolean             @default(false) @map("status_bayar")
+  qrisReference    String?             @map("qris_reference")
+  totalBayar       Int                 @map("total_bayar")
+  catatan          String?
+  saleId           Int?                @map("sale_id")
+  createdAt        DateTime            @default(now()) @map("created_at")
+  updatedAt        DateTime            @updatedAt @map("updated_at")
+
+  items            CustomerOrderItem[]
+
+  @@index([storeId, statusPesanan])
+  @@map("customer_orders")
+}
+
+model CustomerOrderItem {
+  id          Int           @id @default(autoincrement())
+  orderId     Int           @map("order_id")
+  productId   Int           @map("product_id")
+  qty         Int
+  hargaSatuan Int           @map("harga_satuan")
+  subtotal    Int
+
+  order       CustomerOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product       @relation(fields: [productId], references: [id])
+
+  @@map("customer_order_items")
+}
+
+model CashierShift {
+  id           Int       @id @default(autoincrement())
+  storeId      String    @default("sate-mas-yudi") @map("store_id")
+  userId       Int       @map("user_id")
+  waktuBuka    DateTime  @default(now()) @map("waktu_buka")
+  waktuTutup   DateTime? @map("waktu_tutup")
+  modalAwal    Int       @default(0) @map("modal_awal")
+  kasAkhirFisik Int?     @map("kas_akhir_fisik")
+  catatanShift String?   @map("catatan_shift")
+
+  user         User      @relation(fields: [userId], references: [id])
+
+  @@index([storeId])
+  @@map("cashier_shifts")
+}
+
+model LandingContent {
+  id                         Int      @id @default(autoincrement())
+  storeId                    String   @unique @default("sate-mas-yudi") @map("store_id")
+  storeName                  String   @default("Sate Ayam Ponorogo Mas Yudi") @map("store_name")
+  logoUrl                    String   @default("/logo.png") @map("logo_url")
+  heroImageUrl               String   @default("/main-bg.jpg") @map("hero_image_url")
+  heroTagline                String   @default("Cita Rasa Autentik Jawa Timur") @map("hero_tagline")
+  heroTitle                  String   @default("Sate Ayam Ponorogo") @map("hero_title")
+  heroTitleHighlight         String   @default("Mas Yudi") @map("hero_title_highlight")
+  heroDesc                   String   @db.Text @map("hero_desc")
+  heroPrimaryCtaLabel        String   @default("Pesan Sekarang via WA") @map("hero_primary_cta_label")
+  heroSecondaryCtaLabel      String   @default("Lihat Pilihan Menu") @map("hero_secondary_cta_label")
+  heroHighlights             Json?    @map("hero_highlights")
+  whatsappNo                 String   @default("6285850125627") @map("whatsapp_no")
+  whatsappDisplay            String   @default("+62 858-5012-5627") @map("whatsapp_display")
+  whatsappDefaultMessage     String   @default("Halo Mas Yudi, saya mau pesan Sate Ayam Ponorogo dari website.") @db.Text @map("whatsapp_default_message")
+  whatsappReservationMessage String   @default("Halo Mas Yudi, saya mau reservasi tempat makan sate di Pacet bersama rombongan.") @db.Text @map("whatsapp_reservation_message")
+  alamatRumah                String   @db.Text @map("alamat_rumah")
+  alamatLapak                String   @db.Text @map("alamat_lapak")
+  mapsPacet                  String   @default("https://maps.app.goo.gl/qQEKK8RTYV8iDsER6") @map("maps_pacet")
+  footerDesc                 String   @default("Sate ayam khas Ponorogo dengan daging empuk pilihan, diolah dengan rempah-rempah khusus sehingga mempunyai cita rasa khas dan autentik.") @db.Text @map("footer_desc")
+  footerHoursMorningLabel    String   @default("Pagi") @map("footer_hours_morning_label")
+  footerHoursMorningTime     String   @default("08.00 - 17.00") @map("footer_hours_morning_time")
+  footerHoursEveningLabel    String   @default("Malam") @map("footer_hours_evening_label")
+  footerHoursEveningTime     String   @default("17.00 - 22.00") @map("footer_hours_evening_time")
+  aboutSection               Json?    @map("about_section")
+  whyUsSection               Json?    @map("why_us_section")
+  menuShowcaseSection        Json?    @map("menu_showcase_section")
+  locationsSection           Json?    @map("locations_section")
+  updatedAt                  DateTime @updatedAt @map("updated_at")
+
+  @@map("landing_contents")
+}
+
+model WebsiteArticle {
+  id          Int       @id @default(autoincrement())
+  storeId     String    @default("sate-mas-yudi") @map("store_id")
+  slug        String    @unique
+  judul       String
+  kategori    String    @default("Cerita & Berita")
+  ringkasan   String    @db.Text
+  konten      String    @db.Text
+  gambarUrl   String?   @map("gambar_url")
+  isPublished Boolean   @default(true) @map("is_published")
+  publishedAt DateTime? @map("published_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([storeId, isPublished])
+  @@map("website_articles")
+}
