@@ -719,8 +719,17 @@ dialog[open] {
   will-change: transform;
 }
 
+/* Hide SSR intro overlay instantly for returning/reduced-motion visitors */
+html[data-intro-skip="1"] [data-welcome-intro-overlay] {
+  display: none !important;
+}
+
+html:not([data-intro-skip="1"]):not([data-intro-stage="revealing"]):has([data-welcome-intro-overlay]) body {
+  overflow: hidden;
+}
+
 /* Bottom-to-Top Reveal Scoped Strictly to #hero (avoids multi-section 5500px VRAM spike) */
-html[data-intro-stage="playing"] #hero {
+html:not([data-intro-skip="1"]):not([data-intro-stage="revealing"]):has([data-welcome-intro-overlay]) #hero {
   transform: translate3d(0, 44px, 0);
   opacity: 0.35;
   will-change: transform, opacity;
@@ -760,6 +769,10 @@ html[data-intro-stage="revealing"] #hero {
   .animate-logo-echo-up,
   .animate-curtain-pull-up {
     animation: none !important;
+  }
+
+  [data-welcome-intro-overlay] {
+    display: none !important;
   }
 
   html[data-intro-stage] #hero {

@@ -33,7 +33,9 @@ export default function WelcomeIntro({
     [intro],
   );
 
-  const [phase, setPhase] = useState<IntroPhase>("hidden");
+  const [phase, setPhase] = useState<IntroPhase>(() =>
+    cfg.enabled ? "text" : "hidden"
+  );
   const [exitingText, setExitingText] = useState(false);
   const [showReplay, setShowReplay] = useState(false);
 
@@ -52,28 +54,11 @@ export default function WelcomeIntro({
     return id;
   }, []);
 
-  const startIntro = useCallback(() => {
-    if (!cfg.enabled) {
-      setPhase("hidden");
-      setShowReplay(false);
-      return;
-    }
-
+  const scheduleBeats = useCallback(() => {
     clearTimers();
-    setExitingText(false);
-    setPhase("text");
-    setShowReplay(false);
-
-    if (typeof window !== "undefined") {
-      try {
-        window.sessionStorage.setItem(INTRO_SESSION_KEY, "1");
-      } catch {
-        // Ignore storage error
-      }
-    }
 
     // 4-Beat Silent 60fps Kinetic Sequence:
-    // 0ms    : Giant silhouette text sweeps background + foreground typography whips in
+    // 0ms    : SSR renders Beat 1 immediately on Frame 0 (giant silhouette + headline whip in)
     // 1120ms : Foreground typography whips out upward
     // 1360ms : Sate Logo plaque whips upward into crisp focus
     // 2420ms : Logo fades & pulls rapidly upward with compositor motion smear
@@ -82,12 +67,47 @@ export default function WelcomeIntro({
     pushTimer(() => setExitingText(true), 1120);
     pushTimer(() => setPhase("logo"), 1360);
     pushTimer(() => setPhase("pullup"), 2420);
-    pushTimer(() => setPhase("curtain"), 2840);
     pushTimer(() => {
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(INTRO_SESSION_KEY, "1");
+        } catch {
+          // Ignore storage error
+        }
+      }
+      setPhase("curtain");
+    }, 2840);
+    pushTimer(() => {
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(INTRO_SESSION_KEY, "1");
+        } catch {
+          // Ignore storage error
+        }
+      }
+      document.documentElement.dataset.introSkip = "1";
+      delete document.documentElement.dataset.introStage;
       setPhase("hidden");
       setShowReplay(true);
     }, 3620);
-  }, [cfg.enabled, clearTimers, pushTimer]);
+  }, [clearTimers, pushTimer]);
+
+  const startIntro = useCallback(() => {
+    if (!cfg.enabled) {
+      setPhase("hidden");
+      setShowReplay(false);
+      return;
+    }
+
+    delete document.documentElement.dataset.introSkip;
+    setExitingText(false);
+    setPhase("text");
+    setShowReplay(false);
+    delete document.documentElement.dataset.introSkip;
+    document.documentElement.dataset.introStage = "playing";
+    scheduleBeats();
+    return () => clearTimers();
+  }, [cfg.enabled, clearTimers, scheduleBeats]);
 
   const skipIntro = useCallback(() => {
     clearTimers();
@@ -98,6 +118,8 @@ export default function WelcomeIntro({
       // Ignore storage error
     }
     pushTimer(() => {
+      document.documentElement.dataset.introSkip = "1";
+      delete document.documentElement.dataset.introStage;
       setPhase("hidden");
       setShowReplay(true);
     }, 760);
@@ -106,7 +128,7 @@ export default function WelcomeIntro({
   // Sync HTML attribute for coordinated bottom-to-top landing reveal + scroll lock
   useEffect(() => {
     const root = document.documentElement;
-    if (!cfg.enabled || phase === "hidden") {
+    if (!cfg.enabled || phase === "hidden" || root.dataset.introSkip === "1") {
       delete root.dataset.introStage;
       return;
     }
@@ -143,43 +165,36 @@ export default function WelcomeIntro({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [phase, skipIntro]);
 
-  // Initial mount trigger
+  // Initial mount check: keep Frame-0 SSR animation seamless on first visit, hide instantly if already seen
   useEffect(() => {
-    const rafId = requestAnimationFrame(() => {
-      if (!cfg.enabled) {
+    (window as Window & { __sateIntroHydrated?: boolean }).__sateIntroHydrated =
+      true;
+
+    let alreadySeen = false;
+    try {
+      alreadySeen = window.sessionStorage.getItem(INTRO_SESSION_KEY) === "1";
+    } catch {
+      alreadySeen = false;
+    }
+
+    const prefersReduced =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+    if (!cfg.enabled || alreadySeen || prefersReduced) {
+      document.documentElement.dataset.introSkip = "1";
+      delete document.documentElement.dataset.introStage;
+      const rafId = requestAnimationFrame(() => {
         setPhase("hidden");
-        setShowReplay(false);
-        return;
-      }
+        setShowReplay(cfg.enabled);
+      });
+      return () => cancelAnimationFrame(rafId);
+    }
 
-      let alreadySeen = false;
-      try {
-        alreadySeen = window.sessionStorage.getItem(INTRO_SESSION_KEY) === "1";
-      } catch {
-        alreadySeen = false;
-      }
-
-      const prefersReduced =
-        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ??
-        false;
-
-      if (alreadySeen || prefersReduced) {
-        try {
-          window.sessionStorage.setItem(INTRO_SESSION_KEY, "1");
-        } catch {
-          // Ignore storage error
-        }
-        setShowReplay(true);
-        return;
-      }
-
-      startIntro();
-    });
-
-    return () => {
-      cancelAnimationFrame(rafId);
-    };
-  }, [cfg.enabled, startIntro]);
+    delete document.documentElement.dataset.introSkip;
+    document.documentElement.dataset.introStage = "playing";
+    scheduleBeats();
+    return () => clearTimers();
+  }, [cfg.enabled, clearTimers, scheduleBeats]);
 
   if (!cfg.enabled) {
     return null;
@@ -202,10 +217,11 @@ export default function WelcomeIntro({
     <>
       {phase !== "hidden" && (
         <div
+          data-welcome-intro-overlay=""
           role="dialog"
           aria-modal="true"
           aria-label={`Pembukaan ${storeName}`}
-          className={`fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#170B04] via-[#211007] to-[#120702] px-5 py-8 text-amber-50 ${
+          className={`fixed inset-0 z-[100] flex h-dvh w-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#170B04] via-[#211007] to-[#120702] px-5 py-8 text-amber-50 ${
             phase === "curtain"
               ? "animate-curtain-pull-up pointer-events-none"
               : ""

@@ -19,6 +19,7 @@ interface ImageUploadFieldProps {
   allowOriginalBypass?: boolean;
   allowClear?: boolean;
   clearLabel?: string;
+  stretch?: boolean;
   onChange: (nextUrl: string) => void;
   onError?: (msg: string) => void;
 }
@@ -75,6 +76,7 @@ export default function ImageUploadField({
   allowOriginalBypass = false,
   allowClear = true,
   clearLabel = "Hapus Gambar",
+  stretch = false,
   onChange,
   onError,
 }: ImageUploadFieldProps) {
@@ -151,19 +153,37 @@ export default function ImageUploadField({
 
   return (
     <>
-      <div className="h-full flex flex-col rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 space-y-3">
-        {/* Card Header: Aligned title + target size badge */}
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-xs sm:text-sm font-medium text-neutral-900 leading-snug">
-            {label}
-          </span>
+      <div
+        className={`flex flex-col rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 gap-3${
+          stretch ? " h-full" : ""
+        }`}
+      >
+        {/* Card Header: Aligned title + helper + target size badge */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <span className="block text-sm font-medium text-neutral-900 leading-snug">
+              {label}
+            </span>
+            {helperText && (
+              <p className="mt-1 text-[11px] text-neutral-500 leading-relaxed">
+                {helperText}
+              </p>
+            )}
+          </div>
           <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-neutral-200 text-[10px] font-medium text-neutral-600 tabular-nums">
             {aspectLabel}
           </span>
         </div>
 
-        {/* Fixed Uniform Preview Frame */}
-        <div className="w-full h-44 rounded-lg overflow-hidden border border-neutral-200 bg-white flex items-center justify-center">
+        {/* Aspect-Correct Preview Frame */}
+        <div
+          className={`relative w-full overflow-hidden rounded-lg border border-neutral-200 bg-white flex items-center justify-center${
+            imageFit === "contain"
+              ? " bg-[repeating-conic-gradient(#f5f5f5_0%_25%,#ffffff_0%_50%)] bg-[length:16px_16px]"
+              : ""
+          }`}
+          style={{ aspectRatio: String(aspectRatio) }}
+        >
           {displayUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
@@ -188,7 +208,7 @@ export default function ImageUploadField({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={`flex flex-wrap items-center gap-2${stretch ? " mt-auto" : ""}`}>
           <input
             ref={inputRef}
             type="file"
@@ -236,12 +256,6 @@ export default function ImageUploadField({
         </div>
 
         {localError && <p className="text-xs text-red-700 font-medium">{localError}</p>}
-
-        {helperText && (
-          <p className="mt-auto pt-1 text-[11px] text-neutral-500 leading-relaxed">
-            {helperText}
-          </p>
-        )}
       </div>
 
       <ImageCropModal
