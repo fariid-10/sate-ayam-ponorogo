@@ -19,30 +19,36 @@ function formatArticleDate(iso: string | null): string {
 export default function ArticleSection({
   articles,
   section = DEFAULT_CMS_DATA.articlesSection,
+  sectionIndex = "04",
 }: {
   articles: WebsiteArticle[];
   section?: ArticlesSectionContent;
+  sectionIndex?: string;
 }) {
-  if (!articles || articles.length === 0) {
+  const publishedArticles = (articles || []).filter(
+    (item) => item && item.isPublished !== false
+  );
+
+  if (publishedArticles.length === 0) {
     return null;
   }
 
   const header = section || DEFAULT_CMS_DATA.articlesSection;
-  const [featured, ...rest] = articles;
+  const [featured, ...rest] = publishedArticles;
 
   return (
     <section
       id="artikel"
-      className="relative overflow-hidden border-t border-[#F0DFC8] bg-gradient-to-b from-[#FFF9F0] via-[#FBF1E2]/60 to-[#FFF9F0] py-20 sm:py-28"
+      className="relative overflow-hidden border-t border-[#F0DFC8] bg-gradient-to-b from-[#FFF9F0] via-[#FBF1E2]/60 to-[#FFF9F0] py-14 sm:py-20 lg:py-28"
     >
       <div
         aria-hidden="true"
         className="paper-grain pointer-events-none absolute inset-0 opacity-[0.28]"
       />
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6 md:px-10">
-        <ScrollReveal className="mb-12 sm:mb-14">
+        <ScrollReveal className="mb-10 sm:mb-14">
           <SectionHeading
-            index="04"
+            index={sectionIndex}
             badge={header.badge}
             heading={header.heading}
             subheading={header.subheading}
@@ -53,9 +59,9 @@ export default function ArticleSection({
           <ScrollReveal className="mb-8">
             <Link
               href={`/artikel/${featured.slug}`}
-              className="group grid overflow-hidden rounded-[2rem] border border-[#EADBCC] bg-[#FFFCF7] shadow-sm transition-[border-color,box-shadow] duration-300 hover:border-[#A8451A]/50 hover:shadow-xl lg:grid-cols-12"
+              className="group grid overflow-hidden rounded-[2rem] border border-[#EADBCC] bg-[#FFFCF7] shadow-sm transition-[border-color,box-shadow] duration-300 hover:border-[#A8451A]/50 hover:shadow-xl md:grid-cols-12"
             >
-              <div className="relative h-60 overflow-hidden border-b border-[#F0DFC8] lg:col-span-7 lg:h-auto lg:min-h-[330px] lg:border-b-0">
+              <div className="relative h-52 overflow-hidden border-b border-[#F0DFC8] sm:h-64 md:col-span-6 md:h-auto md:min-h-[280px] md:border-b-0 lg:col-span-7 lg:min-h-[330px]">
                 <Image
                   src={featured.gambarUrl}
                   alt={featured.judul}
@@ -69,7 +75,7 @@ export default function ArticleSection({
                 </span>
               </div>
 
-              <div className="flex flex-col justify-between p-6 sm:p-9 lg:col-span-5">
+              <div className="flex flex-col justify-between p-5 sm:p-8 md:col-span-6 lg:col-span-5 lg:p-9">
                 <div>
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="rounded-full border border-[#EAD3B4] bg-[#FFF9EE] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#8B3E13]">
@@ -85,7 +91,7 @@ export default function ArticleSection({
                     </time>
                   </div>
 
-                  <h3 className="mt-4 font-display text-2xl font-bold leading-snug text-[#1C0D05] transition-colors group-hover:text-[#A8451A] sm:text-3xl">
+                  <h3 className="mt-4 font-display text-xl font-bold leading-snug text-[#1C0D05] transition-colors group-hover:text-[#A8451A] sm:text-3xl">
                     {featured.judul}
                   </h3>
                   <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-[#5C4232]">
@@ -164,7 +170,11 @@ export default function ArticleSection({
               <ScrollReveal
                 key={article.id}
                 delayMs={idx * 70}
-                className="h-full"
+                className={`h-full ${
+                  rest.length === 3 && idx === 2
+                    ? "sm:col-span-2 lg:col-span-1"
+                    : ""
+                }`}
               >
                 <Link
                   href={`/artikel/${article.slug}`}
@@ -198,7 +208,7 @@ export default function ArticleSection({
                     </div>
                   )}
 
-                  <div className="flex flex-1 flex-col p-6">
+                  <div className="flex flex-1 flex-col p-5 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="rounded-full border border-[#EAD3B4] bg-[#FFF9EE] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-[#8B3E13]">
                         {article.kategori}

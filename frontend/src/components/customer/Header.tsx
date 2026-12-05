@@ -22,44 +22,100 @@ export default function Header({
   const isHome = pathname === "/";
 
   const [isScrolled, setIsScrolled] = useState(false);
+  const [showProgress, setShowProgress] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
   const [activeSection, setActiveSection] = useState<SectionKey>("hero");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const headerRef = useRef<HTMLElement | null>(null);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const mobileProgressBarRef = useRef<HTMLDivElement | null>(null);
   const scrolledRef = useRef(false);
+  const showProgressRef = useRef(false);
+  const showBackToTopRef = useRef(false);
 
   const waUrl = buildWhatsAppUrl(
     content.whatsappNo,
     content.whatsappDefaultMessage
   );
+  const locations = content.locationsSection?.locations || [];
+  const mobileHoursText =
+    locations.length > 0
+      ? locations.map((loc) => loc.time).filter(Boolean).join(" / ")
+      : `${content.footerHoursMorningTime} / ${content.footerHoursEveningTime}`;
 
-  // Lightweight rAF-throttled scroll listener reading only window.scrollY (zero layout thrashing)
+  useEffect(() => {
+    document.documentElement.classList.add("customer-no-scrollbar");
+    return () => {
+      document.documentElement.classList.remove("customer-no-scrollbar");
+    };
+  }, []);
+
+  // Single rAF-throttled scroll + resize listener (zero layout thrashing, GPU-driven bar)
   useEffect(() => {
     let rafId = 0;
 
-    const updateScrolled = () => {
+    const updateScrollMetrics = () => {
       rafId = 0;
-      const next = window.scrollY > 96;
-      if (next !== scrolledRef.current) {
-        scrolledRef.current = next;
-        setIsScrolled(next);
+      const y = window.scrollY;
+      const maxScroll =
+        document.documentElement.scrollHeight - window.innerHeight;
+      const progress =
+        maxScroll > 0 ? Math.min(1, Math.max(0, y / maxScroll)) : 0;
+
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${progress})`;
       }
-      if (!next && pathname === "/") {
+      if (mobileProgressBarRef.current) {
+        mobileProgressBarRef.current.style.transform = `scaleX(${progress})`;
+      }
+
+      const nextScrolled = y > 96;
+      if (nextScrolled !== scrolledRef.current) {
+        scrolledRef.current = nextScrolled;
+        setIsScrolled(nextScrolled);
+      }
+
+      const nextShowProgress = y > 24;
+      if (nextShowProgress !== showProgressRef.current) {
+        showProgressRef.current = nextShowProgress;
+        setShowProgress(nextShowProgress);
+      }
+
+      const nextShowBackToTop = y > 360;
+      if (nextShowBackToTop !== showBackToTopRef.current) {
+        showBackToTopRef.current = nextShowBackToTop;
+        setShowBackToTop(nextShowBackToTop);
+      }
+
+      if (!nextScrolled && pathname === "/") {
         setActiveSection("hero");
       }
     };
 
-    const onScroll = () => {
+    const scheduleUpdate = () => {
       if (rafId !== 0) return;
-      rafId = requestAnimationFrame(updateScrolled);
+      rafId = requestAnimationFrame(updateScrollMetrics);
     };
 
-    rafId = requestAnimationFrame(updateScrolled);
-    window.addEventListener("scroll", onScroll, { passive: true });
+    rafId = requestAnimationFrame(updateScrollMetrics);
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
     return () => {
       if (rafId !== 0) cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
     };
   }, [pathname]);
+
+  const scrollToTop = () => {
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  };
 
   // IntersectionObserver scroll-spy (zero offsetTop / getBoundingClientRect calls on scroll)
   useEffect(() => {
@@ -145,16 +201,25 @@ export default function Header({
   ];
 
   return (
-    <header
-      ref={headerRef}
-      className={`fixed top-0 left-0 right-0 z-50 transition-[padding,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        useCapsule
-          ? "pt-3 sm:pt-4 px-3 sm:px-6"
-          : "bg-gradient-to-b from-[#170B04]/90 via-[#170B04]/45 to-transparent py-4 sm:py-5 px-4 sm:px-6 md:px-10"
-      }`}
-    >
+    <>
+      {isMenuOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setIsMenuOpen(false)}
+          className="fixed inset-0 z-40 bg-[#120702]/65 md:hidden"
+        />
+      )}
+
+      <header
+        ref={headerRef}
+        className={`fixed top-0 left-0 right-0 z-50 transition-[padding,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          useCapsule
+            ? "pt-3 sm:pt-4 px-3 sm:px-6"
+            : "bg-gradient-to-b from-[#170B04]/90 via-[#170B04]/45 to-transparent py-4 sm:py-5 px-4 sm:px-6 md:px-10"
+        }`}
+      >
       <div
-        className={`mx-auto flex items-center justify-between gap-4 transition-[max-width,padding,border-radius,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`relative mx-auto flex items-center justify-between gap-4 overflow-hidden transition-[max-width,padding,border-radius,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           useCapsule
             ? "max-w-5xl rounded-full bg-[#1C0D05]/96 border border-amber-300/20 shadow-[0_14px_40px_-10px_rgba(23,11,4,0.65)] px-4 sm:px-7 py-2.5"
             : "max-w-7xl"
@@ -181,7 +246,7 @@ export default function Header({
         {/* NAVIGASI UTAMA DESKTOP */}
         <nav
           aria-label="Navigasi utama"
-          className="hidden md:flex items-center gap-6 lg:gap-8 text-[13px] lg:text-[14px] font-medium tracking-wide text-amber-50/90"
+          className="hidden md:flex items-center gap-4 lg:gap-8 text-[13px] lg:text-[14px] font-medium tracking-wide text-amber-50/90"
         >
           {navLinks.map((item) => {
             const isActive = effectiveActive === item.key;
@@ -190,7 +255,7 @@ export default function Header({
                 key={item.href}
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`relative py-1 transition-colors after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1.5px] after:bg-[#F2C879] after:rounded-full after:transition-[width] after:duration-300 ${
+                className={`relative whitespace-nowrap py-2 lg:py-1 transition-colors after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1.5px] after:bg-[#F2C879] after:rounded-full after:transition-[width] after:duration-300 ${
                   isActive
                     ? "text-[#F2C879] font-semibold after:w-full"
                     : "hover:text-amber-300 after:w-0 hover:after:w-full"
@@ -208,7 +273,7 @@ export default function Header({
             href={waUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={`inline-flex items-center gap-2 rounded-full bg-[#FFF8E7] hover:bg-white text-[#2A1508] font-bold shadow-md shadow-black/20 border border-[#E8D2B0] transition-[transform,background-color,padding] duration-200 hover:-translate-y-0.5 active:scale-95 ${
+            className={`inline-flex whitespace-nowrap items-center gap-2 rounded-full bg-[#FFF8E7] hover:bg-white text-[#2A1508] font-bold shadow-md shadow-black/20 border border-[#E8D2B0] transition-[transform,background-color,padding] duration-200 hover:-translate-y-0.5 active:scale-95 ${
               useCapsule ? "px-4 py-2 text-xs" : "px-5 py-2.5 text-xs lg:text-sm"
             }`}
           >
@@ -226,7 +291,7 @@ export default function Header({
           aria-label={isMenuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
           aria-expanded={isMenuOpen}
           aria-controls="mobile-navigation"
-          className="inline-flex items-center justify-center p-2 rounded-full bg-white/10 border border-amber-300/20 text-amber-100 hover:bg-white/20 focus:outline-none md:hidden transition-colors cursor-pointer"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/10 border border-amber-300/20 text-amber-100 hover:bg-white/20 focus:outline-none md:hidden transition-colors cursor-pointer"
         >
           {isMenuOpen ? (
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -248,13 +313,42 @@ export default function Header({
             </svg>
           )}
         </button>
+        {/* MOBILE/TABLET INTEGRATED CAPSULE PROGRESS INDICATOR */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-5 bottom-0 h-[2px] overflow-hidden rounded-full bg-[#D9A45B]/15 transition-opacity duration-300 lg:hidden ${
+            showProgress && !isMenuOpen ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          <div
+            ref={mobileProgressBarRef}
+            style={{ transform: "scaleX(0)" }}
+            className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#A8451A] via-[#D9A45B] to-[#FFF1C7] will-change-transform"
+          />
+        </div>
+      </div>
+
+      {/* DESKTOP ULTRA-THIN SCROLL PROGRESS INDICATOR DIRECTLY BELOW NAVBAR */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none mx-auto mt-1.5 hidden w-full transition-opacity duration-300 lg:block ${
+          useCapsule ? "max-w-5xl px-8 sm:px-11" : "max-w-7xl px-1"
+        } ${showProgress ? "opacity-100" : "opacity-0"}`}
+      >
+        <div className="h-[2px] w-full overflow-hidden rounded-full bg-[#D9A45B]/15">
+          <div
+            ref={progressBarRef}
+            style={{ transform: "scaleX(0)" }}
+            className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#A8451A] via-[#D9A45B] to-[#FFF1C7] shadow-[0_0_8px_rgba(242,200,121,0.45)] will-change-transform"
+          />
+        </div>
       </div>
 
       {/* DROPDOWN MOBILE */}
       {isMenuOpen && (
         <div
           id="mobile-navigation"
-          className={`md:hidden mx-auto bg-[#1C0D05]/98 border border-amber-300/20 px-5 pt-4 pb-5 shadow-2xl ${
+          className={`md:hidden mx-auto max-h-[calc(100svh-5.5rem)] overflow-y-auto bg-[#1C0D05]/98 border border-amber-300/20 px-5 pt-4 pb-5 shadow-2xl ${
             useCapsule ? "max-w-5xl mt-2.5 rounded-[1.5rem]" : "mt-3 rounded-[1.5rem]"
           }`}
         >
@@ -296,14 +390,41 @@ export default function Header({
             </li>
           </ul>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-amber-400/15 pt-3 text-[11px] text-amber-200/65">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-amber-400/15 pt-3 text-[11px] text-amber-200/70">
             <span className="tabular-nums font-medium">{content.whatsappDisplay}</span>
-            <span className="tabular-nums">
-              {content.footerHoursMorningTime} / {content.footerHoursEveningTime}
-            </span>
+            <span className="tabular-nums">{mobileHoursText}</span>
           </div>
         </div>
       )}
-    </header>
+      </header>
+
+      {/* INSTANT BACK-TO-TOP BUTTON ALIGNED ABOVE FLOATING WHATSAPP */}
+      <button
+        type="button"
+        onClick={scrollToTop}
+        aria-label="Kembali ke atas"
+        title="Kembali ke atas"
+        tabIndex={showBackToTop ? 0 : -1}
+        className={`group fixed bottom-[76px] right-5 sm:bottom-[92px] sm:right-[30px] z-40 flex h-10 w-10 sm:h-11 sm:w-11 cursor-pointer items-center justify-center rounded-full border border-[#D9A45B]/35 bg-[#1C0D05]/95 text-[#F2C879] shadow-xl shadow-black/35 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#F2C879]/60 hover:bg-[#8B3E13] hover:text-white active:scale-95 ${
+          showBackToTop
+            ? "pointer-events-auto translate-y-0 opacity-100"
+            : "pointer-events-none translate-y-3 opacity-0"
+        }`}
+      >
+        <svg
+          className="h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 19V5" />
+          <path d="m5 12 7-7 7 7" />
+        </svg>
+      </button>
+    </>
   );
 }

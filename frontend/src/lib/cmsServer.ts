@@ -24,9 +24,20 @@ export async function getPublicWebsiteData(): Promise<{
       articles?: WebsiteArticle[];
     };
 
+    const publishedArticles = Array.isArray(data.articles)
+      ? data.articles.filter((item) =>
+          Boolean(
+            item &&
+              item.isPublished !== false &&
+              item.slug?.trim() &&
+              item.judul?.trim()
+          )
+        )
+      : [];
+
     return {
       content: data.content || DEFAULT_CMS_DATA,
-      articles: Array.isArray(data.articles) ? data.articles : [],
+      articles: publishedArticles,
     };
   } catch {
     return { content: DEFAULT_CMS_DATA, articles: [] };

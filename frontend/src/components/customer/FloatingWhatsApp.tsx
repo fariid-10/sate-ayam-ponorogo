@@ -104,7 +104,7 @@ export default function FloatingWhatsApp({
             </button>
           </div>
 
-          <div className="relative max-h-[72vh] space-y-4 overflow-y-auto p-4 sm:p-5">
+          <div className="relative max-h-[65svh] sm:max-h-[72vh] space-y-4 overflow-y-auto p-4 sm:p-5">
             {/* 1. CHAT WHATSAPP UTAMA */}
             <div className="rounded-2xl border border-[#EAD3B4] bg-[#FFFCF7] p-4 shadow-xs transition-colors hover:border-[#A8451A]/50">
               <div className="mb-3 flex items-center justify-between gap-2">
@@ -223,24 +223,24 @@ export default function FloatingWhatsApp({
         aria-expanded={isOpen}
         aria-controls="floating-wa-panel"
         aria-haspopup="dialog"
-        className={`relative group flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border-2 shadow-xl transition-transform duration-200 hover:scale-105 active:scale-95 ${
+        className={`relative group flex h-12 w-12 sm:h-14 sm:w-14 cursor-pointer items-center justify-center rounded-full border-2 shadow-xl transition-transform duration-200 hover:scale-105 active:scale-95 ${
           isOpen
             ? "border-[#E4C9A4] bg-[#1C0D05] text-[#FFF3DC] shadow-[#170B04]/40"
             : "border-[#E4C9A4]/90 bg-gradient-to-tr from-[#15803D] to-[#22C55E] text-white shadow-[#170B04]/35 ring-4 ring-emerald-500/20"
         }`}
       >
         {isOpen ? (
-          <svg className="h-5 w-5 fill-current transition-transform duration-200" viewBox="0 0 16 16" aria-hidden="true">
+          <svg className="h-4.5 w-4.5 sm:h-5 sm:w-5 fill-current transition-transform duration-200" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8z" />
           </svg>
         ) : (
-          <svg className="h-6 w-6 fill-current drop-shadow-sm transition-transform duration-300 group-hover:scale-110" viewBox="0 0 16 16" aria-hidden="true">
+          <svg className="h-5 w-5 sm:h-6 sm:w-6 fill-current drop-shadow-sm transition-transform duration-300 group-hover:scale-110" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.016-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232" />
           </svg>
         )}
 
         {!isOpen && (
-          <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#FFF9EE] bg-[#F2C879] text-[10px] font-extrabold text-[#1C0D05] shadow tabular-nums">
+          <span className="absolute -right-1 -top-1 flex h-4.5 w-4.5 sm:h-5 sm:w-5 items-center justify-center rounded-full border-2 border-[#FFF9EE] bg-[#F2C879] text-[10px] font-extrabold text-[#1C0D05] shadow tabular-nums">
             {locations.length}
           </span>
         )}

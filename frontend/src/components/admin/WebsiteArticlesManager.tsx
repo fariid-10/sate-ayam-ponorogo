@@ -33,6 +33,7 @@ export default function WebsiteArticlesManager({
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<ArticlePayload>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const publishedCount = articles.filter((a) => a.isPublished).length;
 
   const openCreate = () => {
     setEditingId(null);
@@ -287,8 +288,21 @@ export default function WebsiteArticlesManager({
 
       {/* Articles Table */}
       <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
-          <h4 className="text-sm font-semibold text-neutral-950">Daftar Artikel</h4>
+        <div className="px-5 py-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h4 className="text-sm font-semibold text-neutral-950">Daftar Artikel</h4>
+            <span
+              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
+                publishedCount > 0
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : "bg-neutral-100 text-neutral-600 border-neutral-200"
+              }`}
+            >
+              {publishedCount > 0
+                ? "Beranda aktif: 04 Artikel, 05 Lokasi"
+                : "Beranda: Section & navbar Artikel disembunyikan (04 Lokasi)"}
+            </span>
+          </div>
           <span className="text-xs text-neutral-500 tabular-nums">{articles.length} artikel</span>
         </div>
 

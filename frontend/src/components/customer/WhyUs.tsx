@@ -26,7 +26,7 @@ export default function WhyUs({
   ctaLabel?: string;
 }) {
   return (
-    <section className="relative overflow-hidden bg-[#FFFBF5] py-20 sm:py-28">
+    <section className="relative overflow-hidden bg-[#FFFBF5] py-14 sm:py-20 lg:py-28">
       <div
         aria-hidden="true"
         className="paper-grain pointer-events-none absolute inset-0 opacity-[0.35]"
@@ -77,7 +77,7 @@ export default function WhyUs({
             <div className="border-t border-[#E6D2B7]">
               {section.features.map((item, idx) => (
                 <ScrollReveal key={item.id || idx} delayMs={idx * 80}>
-                  <article className="group relative grid gap-5 border-b border-[#E6D2B7] py-7 sm:grid-cols-[auto_1fr] sm:gap-7 sm:py-9">
+                  <article className="group relative grid gap-3.5 border-b border-[#E6D2B7] py-5 sm:grid-cols-[auto_1fr] sm:gap-7 sm:py-9">
                     <span
                       aria-hidden="true"
                       className="pointer-events-none absolute right-1 top-5 hidden select-none font-display text-[5rem] font-bold leading-none tracking-tighter text-[#A8451A]/[0.06] sm:block"
@@ -86,7 +86,7 @@ export default function WhyUs({
                     </span>
 
                     <div className="flex items-center gap-3 sm:flex-col sm:items-start">
-                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#EAD3B4] bg-[#FFF9EE] text-[#A8451A] shadow-xs transition-[border-color,background-color,color] duration-200 group-hover:border-[#A8451A] group-hover:bg-[#A8451A] group-hover:text-white">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#EAD3B4] bg-[#FFF9EE] text-[#A8451A] shadow-xs transition-[border-color,background-color,color] duration-200 group-hover:border-[#A8451A] group-hover:bg-[#A8451A] group-hover:text-white sm:h-12 sm:w-12">
                         {FEATURE_ICONS[idx % FEATURE_ICONS.length]}
                       </span>
                       <span className="font-display text-sm font-bold tabular-nums text-[#B88A55] sm:hidden">
@@ -95,7 +95,7 @@ export default function WhyUs({
                     </div>
 
                     <div className="relative">
-                      <div className="flex flex-wrap items-center gap-2.5 pr-14">
+                      <div className="flex flex-wrap items-center gap-2.5 pr-0 sm:pr-14">
                         <span className="rounded-full border border-[#EAD3B4] bg-[#FFF9EE] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#8B3E13]">
                           {item.badge}
                         </span>

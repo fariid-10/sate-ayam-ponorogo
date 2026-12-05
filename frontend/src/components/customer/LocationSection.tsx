@@ -29,10 +29,12 @@ interface MapPanelProps {
 }
 
 function MapPanel({ loc, scale, onZoomIn, onZoomOut, onReset }: MapPanelProps) {
+  const [touchUnlocked, setTouchUnlocked] = useState(false);
+
   return (
-    <div className="group/map relative h-full min-h-[340px] w-full overflow-hidden bg-[#2A1508] [contain:layout_paint_style] lg:min-h-[450px]">
+    <div className="group/map relative h-full min-h-[340px] w-full overflow-hidden bg-[#2A1508] [contain:layout_paint_style] sm:min-h-[360px] lg:min-h-[450px]">
       {/* Top-only negative offset crops Google Maps' top-left place info card while keeping bottom-left layer switcher intact */}
-      <div className="absolute inset-x-0 -top-[184px] bottom-0">
+      <div className="absolute inset-x-0 -top-[164px] bottom-0 lg:-top-[184px] lg:bottom-0">
         <iframe
           title={`Google Maps ${loc.title}`}
           src={loc.mapsEmbedUrl || buildGoogleMapsEmbedUrl(loc.address)}
@@ -40,15 +42,40 @@ function MapPanel({ loc, scale, onZoomIn, onZoomOut, onReset }: MapPanelProps) {
             transform: `scale(${scale})`,
             transformOrigin: "center calc(50% + 92px)",
           }}
-          className="h-full w-full border-0 transition-transform duration-300 ease-out"
+          className={`h-full w-full border-0 transition-transform duration-300 ease-out ${
+            touchUnlocked ? "pointer-events-auto" : "pointer-events-none lg:pointer-events-auto"
+          }`}
           loading="lazy"
           allowFullScreen
           referrerPolicy="no-referrer-when-downgrade"
         />
       </div>
 
+      {/* Prevent Google Maps iframe from trapping vertical thumb scrolling on mobile & tablet */}
+      {!touchUnlocked ? (
+        <button
+          type="button"
+          onClick={() => setTouchUnlocked(true)}
+          aria-label={`Aktifkan geser peta ${loc.title}`}
+          className="absolute inset-0 z-10 flex cursor-pointer items-end justify-end p-3 pb-7 lg:hidden"
+        >
+          <span className="rounded-full border border-[#E4C9A4] bg-[#FFF9EE]/95 px-3 py-1.5 text-[10px] font-bold text-[#8B3E13] shadow-lg">
+            Ketuk untuk geser peta
+          </span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setTouchUnlocked(false)}
+          aria-label={`Kunci scroll halaman pada peta ${loc.title}`}
+          className="absolute bottom-7 right-3 z-20 cursor-pointer rounded-full border border-[#E4C9A4] bg-[#1C0D05]/92 px-3 py-1.5 text-[10px] font-bold text-[#FFF3DC] shadow-lg lg:hidden"
+        >
+          Kunci scroll
+        </button>
+      )}
+
       {/* Top-Right Controls Toolbar */}
-      <div className="absolute right-3 top-3 z-20 flex flex-wrap items-center justify-end gap-2">
+      <div className="absolute right-2.5 top-2.5 z-20 flex flex-wrap items-center justify-end gap-1.5 sm:right-3 sm:top-3 sm:gap-2">
         <div className="flex items-center gap-1 rounded-xl border border-[#E4C9A4] bg-[#FFF9EE]/96 p-1 shadow-lg">
           <button
             type="button"
@@ -60,7 +87,7 @@ function MapPanel({ loc, scale, onZoomIn, onZoomOut, onReset }: MapPanelProps) {
             disabled={scale >= 2.25}
             title="Perbesar peta"
             aria-label="Perbesar peta"
-            className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors touch-manipulation ${
+            className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors touch-manipulation sm:h-8 sm:w-8 ${
               scale >= 2.25
                 ? "cursor-not-allowed text-stone-300"
                 : "text-[#8B3E13] hover:bg-[#8B3E13] hover:text-white active:scale-90"
@@ -91,7 +118,7 @@ function MapPanel({ loc, scale, onZoomIn, onZoomOut, onReset }: MapPanelProps) {
             disabled={scale <= 1}
             title="Perkecil peta"
             aria-label="Perkecil peta"
-            className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors touch-manipulation ${
+            className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors touch-manipulation sm:h-8 sm:w-8 ${
               scale <= 1
                 ? "cursor-not-allowed text-stone-300"
                 : "text-[#8B3E13] hover:bg-[#8B3E13] hover:text-white active:scale-90"
@@ -122,7 +149,7 @@ function MapPanel({ loc, scale, onZoomIn, onZoomOut, onReset }: MapPanelProps) {
                 }}
                 title="Klik untuk reset zoom"
                 aria-label="Reset zoom peta"
-                className="h-8 cursor-pointer rounded-lg px-1.5 text-[10px] font-bold text-[#8B3E13] transition-colors hover:bg-[#8B3E13] hover:text-white touch-manipulation"
+                className="h-7 cursor-pointer rounded-lg px-1.5 text-[10px] font-bold text-[#8B3E13] transition-colors hover:bg-[#8B3E13] hover:text-white touch-manipulation sm:h-8"
               >
                 {Math.round(scale * 100)}%
               </button>
@@ -134,7 +161,7 @@ function MapPanel({ loc, scale, onZoomIn, onZoomOut, onReset }: MapPanelProps) {
           href={loc.mapsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4C9A4] bg-[#FFF9EE]/96 px-3 py-2 text-[11px] font-bold text-[#8B3E13] shadow-lg transition-[transform,background-color,color] duration-200 hover:scale-105 hover:bg-[#8B3E13] hover:text-white active:scale-95"
+          className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#E4C9A4] bg-[#FFF9EE]/96 px-2.5 py-1.5 text-[10px] font-bold text-[#8B3E13] shadow-lg transition-[transform,background-color,color] duration-200 hover:scale-105 hover:bg-[#8B3E13] hover:text-white active:scale-95 sm:px-3 sm:py-2 sm:text-[11px]"
         >
           <svg
             className="h-3 w-3 fill-current"
@@ -193,7 +220,7 @@ export default function LocationSection({
   return (
     <section
       id="lokasi"
-      className="relative overflow-hidden border-t border-[#F0DFC8] bg-[#FFFBF5] py-20 sm:py-24"
+      className="relative overflow-hidden border-t border-[#F0DFC8] bg-[#FFFBF5] py-14 sm:py-20 lg:py-24"
     >
       <div
         aria-hidden="true"
@@ -240,7 +267,7 @@ export default function LocationSection({
                 >
                   <div className="grid lg:grid-cols-12">
                     <div
-                      className={`flex flex-col justify-between p-6 sm:p-9 lg:col-span-5 ${
+                      className={`flex flex-col justify-between p-5 sm:p-9 lg:col-span-5 ${
                         isReversed ? "lg:order-2" : ""
                       }`}
                     >
@@ -295,7 +322,7 @@ export default function LocationSection({
                         )}
                       </div>
 
-                      <div className="mt-7 grid gap-2.5 sm:grid-cols-2">
+                      <div className="mt-5 sm:mt-7 grid gap-2.5 sm:grid-cols-2">
                         <a
                           href={loc.mapsUrl}
                           target="_blank"
@@ -372,7 +399,7 @@ export default function LocationSection({
               RESERVASI
             </span>
 
-            <div className="relative grid items-center gap-7 p-6 sm:p-9 lg:grid-cols-12 lg:gap-10 lg:p-11">
+            <div className="relative grid items-center gap-5 p-5 sm:gap-7 sm:p-9 lg:grid-cols-12 lg:gap-10 lg:p-11">
               {/* Left Editorial Copy */}
               <div className="lg:col-span-7">
                 <div className="inline-flex items-center gap-3">
@@ -430,7 +457,7 @@ export default function LocationSection({
 
               {/* Right Dedicated Action Panel */}
               <div className="lg:col-span-5">
-                <div className="rounded-2xl border border-[#D9A45B]/20 bg-[#120702]/65 p-5 sm:p-6">
+                <div className="rounded-2xl border border-[#D9A45B]/20 bg-[#120702]/65 p-4 sm:p-6">
                   <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-200/80">
                     <span
                       aria-hidden="true"

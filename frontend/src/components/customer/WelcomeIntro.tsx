@@ -369,7 +369,7 @@ export default function WelcomeIntro({
                       aria-hidden="true"
                       className="pointer-events-none absolute -inset-2.5 rounded-[1.85rem] border border-amber-300/25"
                     />
-                    <div className="relative flex flex-col items-center rounded-[1.55rem] border border-[#E8D2B0] bg-[#FFF9EE] px-9 py-6 shadow-2xl shadow-black/55">
+                    <div className="relative flex flex-col items-center rounded-[1.55rem] border border-[#E8D2B0] bg-[#FFF9EE] px-6 py-5 sm:px-9 sm:py-6 shadow-2xl shadow-black/55">
                       <div
                         aria-hidden="true"
                         className="paper-grain pointer-events-none absolute inset-0 rounded-[1.55rem] opacity-30"
@@ -380,7 +380,7 @@ export default function WelcomeIntro({
                         alt={storeName}
                         className="relative h-16 w-auto object-contain sm:h-20"
                       />
-                      <div className="relative mt-3 flex items-center gap-2.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8B3E13]">
+                      <div className="relative mt-3 flex items-center gap-2.5 text-center text-[10px] font-bold uppercase tracking-[0.2em] text-[#8B3E13]">
                         <span
                           aria-hidden="true"
                           className="h-px w-4 bg-[#D9A45B]/70"
@@ -406,14 +406,14 @@ export default function WelcomeIntro({
         </div>
       )}
 
-      {/* Bottom-Right Replay Button cleanly aligned beside FloatingWhatsApp */}
+      {/* Bottom-Right Replay Button cleanly aligned beside FloatingWhatsApp on all screens */}
       {showReplay && phase === "hidden" && (
         <button
           type="button"
           onClick={startIntro}
           aria-label="Putar ulang intro"
           title="Putar ulang intro"
-          className="group fixed bottom-5 right-20 sm:bottom-7 sm:right-24 z-40 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-amber-300/25 bg-[#1C0D05]/95 text-amber-100 shadow-lg transition-all hover:scale-105 hover:bg-[#8B3E13] hover:text-white active:scale-95"
+          className="group fixed bottom-5 right-[4.75rem] sm:bottom-7 sm:right-24 z-40 flex h-10 w-10 sm:h-11 sm:w-11 cursor-pointer items-center justify-center rounded-full border border-amber-300/25 bg-[#1C0D05]/95 text-amber-100 shadow-lg transition-all hover:scale-105 hover:bg-[#8B3E13] hover:text-white active:scale-95"
         >
           <svg
             className="h-4.5 w-4.5 transition-transform duration-300 group-hover:-rotate-45"

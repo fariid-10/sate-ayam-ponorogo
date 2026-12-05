@@ -82,7 +82,7 @@ export default async function ArticleDetailPage({
     .slice(0, 2);
 
   return (
-    <article className="relative overflow-hidden bg-[#FFFBF5] pb-24 pt-28 sm:pt-32 text-[#2A1508]">
+    <article className="relative overflow-hidden bg-[#FFFBF5] pb-16 pt-24 sm:pb-24 sm:pt-32 text-[#2A1508]">
       <div
         aria-hidden="true"
         className="paper-grain pointer-events-none absolute inset-0 opacity-[0.3]"
@@ -117,7 +117,7 @@ export default async function ArticleDetailPage({
             </span>
           </div>
 
-          <h1 className="mt-5 font-display text-3xl font-bold leading-[1.1] tracking-tight text-[#1C0D05] sm:text-4xl lg:text-[2.85rem]">
+          <h1 className="mt-4 sm:mt-5 font-display text-[1.7rem] font-bold leading-[1.12] tracking-tight text-[#1C0D05] sm:text-4xl sm:leading-[1.1] lg:text-[2.85rem]">
             {article.judul}
           </h1>
 
@@ -131,7 +131,7 @@ export default async function ArticleDetailPage({
           <div className="relative">
             <div
               aria-hidden="true"
-              className="absolute -inset-2 rounded-[2.25rem] border border-[#E3C9A6]/55"
+              className="hidden sm:block absolute -inset-2 rounded-[2.25rem] border border-[#E3C9A6]/55"
             />
             <div className="relative aspect-[16/9] w-full overflow-hidden rounded-[2rem] border border-[#EADBCC] bg-[#1C0D05] shadow-lg">
               <Image
@@ -147,7 +147,7 @@ export default async function ArticleDetailPage({
         )}
 
         {/* Warm Paper Article Body */}
-        <div className="relative rounded-[2rem] border border-[#EADBCC] bg-[#FFFCF7] p-6 shadow-sm sm:p-10 lg:p-12">
+        <div className="relative rounded-2xl border border-[#EADBCC] bg-[#FFFCF7] px-4 py-6 shadow-sm sm:rounded-[2rem] sm:p-10 lg:p-12">
           <div className="space-y-5">
             {paragraphs.map((p, idx) => (
               <p
@@ -160,8 +160,26 @@ export default async function ArticleDetailPage({
           </div>
         </div>
 
-        {/* Dark Espresso Order CTA */}
-        <div className="relative overflow-hidden rounded-[2rem] border border-amber-400/20 bg-gradient-to-r from-[#2A1508] via-[#1C0D05] to-[#170B04] p-6 text-amber-50 shadow-2xl sm:p-9">
+        {/* Lightweight Reader Navigation on Mobile & Tablet (avoids double dark WA banners above Footer) */}
+        <div className="flex flex-col gap-3 rounded-2xl border border-[#E3C9A6] bg-[#FFF9EE] p-5 sm:flex-row sm:items-center sm:justify-between lg:hidden">
+          <Link
+            href="/#artikel"
+            className="inline-flex items-center justify-center gap-2 rounded-full border border-[#E3C9A6] bg-white px-5 py-2.5 text-xs font-bold text-[#8B3E13] transition-colors hover:border-[#8B3E13]"
+          >
+            <span aria-hidden="true">&larr;</span>
+            <span>Semua Artikel</span>
+          </Link>
+          <Link
+            href="/#menu"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1C0D05] px-5 py-2.5 text-xs font-bold text-[#FFF3DC] transition-colors hover:bg-[#8B3E13]"
+          >
+            <span>Lihat Pilihan Menu</span>
+            <span aria-hidden="true">&rarr;</span>
+          </Link>
+        </div>
+
+        {/* Dark Espresso Order CTA (Desktop only) */}
+        <div className="relative hidden overflow-hidden rounded-[2rem] border border-amber-400/20 bg-gradient-to-r from-[#2A1508] via-[#1C0D05] to-[#170B04] p-5 text-amber-50 shadow-2xl sm:p-9 lg:block">
           <div
             aria-hidden="true"
             className="paper-grain pointer-events-none absolute inset-0 opacity-15"

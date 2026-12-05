@@ -30,7 +30,7 @@ function MenuCardArt({
   index: number;
 }) {
   return (
-    <div className="relative h-44 overflow-hidden border-b border-[#F0D5B8] bg-[#1C0D05] sm:h-48">
+    <div className="relative h-24 overflow-hidden border-b border-[#F0D5B8] bg-[#1C0D05] sm:h-48">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_78%_30%,rgba(184,91,20,0.48),transparent_58%)]" />
       <div
         aria-hidden="true"
@@ -96,7 +96,7 @@ function MenuCardArt({
 
       <span
         aria-hidden="true"
-        className="absolute -bottom-6 right-3 select-none font-display text-[6.5rem] font-bold leading-none text-white/[0.06]"
+        className="absolute -bottom-4 right-3 select-none font-display text-[4.25rem] font-bold leading-none text-white/[0.06] sm:-bottom-6 sm:text-[6.5rem]"
       >
         {String(index + 1).padStart(2, "0")}
       </span>
@@ -142,7 +142,7 @@ export default function MenuPreview({
   return (
     <section
       id="menu"
-      className="relative overflow-hidden border-t border-[#F0DFC8] bg-[#FFFBF5] py-20 sm:py-28"
+      className="relative overflow-hidden border-t border-[#F0DFC8] bg-[#FFFBF5] py-14 sm:py-20 lg:py-28"
     >
       <div
         aria-hidden="true"
@@ -232,17 +232,19 @@ export default function MenuPreview({
         </div>
 
         {/* SIGNATURE SHOWCASE */}
-        <ScrollReveal className="mt-12">
+        <ScrollReveal className="mt-8 sm:mt-12">
           <div className="relative overflow-hidden rounded-[2rem] border border-amber-400/15 bg-[#1C0D05] p-2 shadow-2xl shadow-[#1C0D05]/20">
             <div className="grid overflow-hidden rounded-[1.6rem] lg:grid-cols-12">
-              <div className="relative min-h-[300px] lg:col-span-7 lg:min-h-[400px]">
+              <div className="relative min-h-[240px] bg-[#090402] sm:min-h-[300px] lg:col-span-7 lg:min-h-[400px]">
                 <Image
                   src={section.featuredImageUrl || "/ko.jpg"}
                   alt={section.featuredTitle || "Sate ayam dibakar di atas arang"}
                   fill
                   sizes="(max-width: 1024px) 100vw, 60vw"
-                  className={`object-cover transition-transform duration-700 hover:scale-105 ${
-                    isCustomFeaturedImg ? "object-center" : "object-[center_60%]"
+                  className={`transition-transform duration-700 hover:scale-105 ${
+                    isCustomFeaturedImg
+                      ? "object-cover object-center"
+                      : "object-contain p-4 pb-12 sm:p-6 sm:pb-14 lg:p-0 lg:object-cover lg:object-[center_60%]"
                   }`}
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#120702]/80 via-transparent to-[#120702]/25" />
@@ -255,7 +257,7 @@ export default function MenuPreview({
                 </div>
               </div>
 
-              <div className="relative flex flex-col justify-center gap-5 p-6 sm:p-9 lg:col-span-5 lg:p-10">
+              <div className="relative flex flex-col justify-center gap-4 p-5 sm:gap-5 sm:p-9 lg:col-span-5 lg:p-10">
                 <div
                   aria-hidden="true"
                   className="paper-grain pointer-events-none absolute inset-0 opacity-15"
@@ -325,7 +327,7 @@ export default function MenuPreview({
               <ScrollReveal key={item.id} delayMs={idx * 70} className="h-full">
                 <article className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-[#EADBCC] bg-[#FFFCF7] shadow-sm transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-1 hover:border-[#A8451A]/60 hover:shadow-xl hover:shadow-[#221006]/10">
                   {item.imageUrl ? (
-                    <div className="relative h-44 overflow-hidden border-b border-[#F0D5B8] bg-[#1C0D05] sm:h-48">
+                    <div className="relative h-40 overflow-hidden border-b border-[#F0D5B8] bg-[#1C0D05] sm:h-48">
                       <Image
                         src={item.imageUrl}
                         alt={item.title}
@@ -347,9 +349,9 @@ export default function MenuPreview({
                     <MenuCardArt item={item} index={idx} />
                   )}
 
-                  <div className="flex flex-1 flex-col p-6 sm:p-7">
+                  <div className="flex flex-1 flex-col p-5 sm:p-7">
                     <div>
-                      <h3 className="font-display text-2xl font-bold leading-snug text-[#1C0D05] transition-colors group-hover:text-[#A8451A]">
+                      <h3 className="font-display text-xl font-bold leading-snug text-[#1C0D05] transition-colors group-hover:text-[#A8451A] sm:text-2xl">
                         {item.title}
                       </h3>
                       <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#B85B14]">
@@ -379,7 +381,7 @@ export default function MenuPreview({
                           href={waLink}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#1C0D05] px-4 py-2 text-[11px] font-bold text-[#FFF3DC] transition-colors hover:bg-[#A8451A]"
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#1C0D05] px-4 py-2.5 text-[11px] font-bold text-[#FFF3DC] transition-colors hover:bg-[#A8451A] sm:w-auto sm:py-2"
                         >
                           <svg
                             className="h-3 w-3 shrink-0 fill-emerald-400"
@@ -418,8 +420,8 @@ export default function MenuPreview({
         </div>
 
         {/* CATERING HEARTH */}
-        <ScrollReveal className="mt-14 sm:mt-16">
-          <div className="relative overflow-hidden rounded-[2.25rem] border border-amber-400/15 bg-gradient-to-br from-[#241207] via-[#1C0D05] to-[#170B04] p-6 text-amber-50 shadow-xl sm:p-10 lg:p-12">
+        <ScrollReveal className="mt-10 sm:mt-16">
+          <div className="relative overflow-hidden rounded-[2.25rem] border border-amber-400/15 bg-gradient-to-br from-[#241207] via-[#1C0D05] to-[#170B04] p-5 text-amber-50 shadow-xl sm:p-10 lg:p-12">
             <div
               aria-hidden="true"
               className="paper-grain pointer-events-none absolute inset-0 opacity-20"
@@ -429,7 +431,7 @@ export default function MenuPreview({
               className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_92%_8%,rgba(245,158,11,0.12),transparent_45%),radial-gradient(circle_at_8%_92%,rgba(184,91,20,0.18),transparent_48%)]"
             />
 
-            <div className="relative grid gap-10 lg:grid-cols-12 lg:gap-8">
+            <div className="relative grid gap-7 sm:gap-10 lg:grid-cols-12 lg:gap-8">
               <div className="lg:col-span-4">
                 <span className="inline-flex items-center gap-2 rounded-full border border-amber-300/20 bg-amber-400/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-300">
                   <span className="h-px w-5 bg-amber-400/50" />
@@ -448,11 +450,15 @@ export default function MenuPreview({
               </div>
 
               <div className="lg:col-span-8">
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {section.cateringPackages.map((pkg, idx) => (
                     <div
                       key={pkg.id || idx}
-                      className="group flex h-full flex-col rounded-2xl border border-amber-300/15 bg-white/[0.045] p-5 transition-[border-color,background-color] duration-300 hover:border-amber-300/35 hover:bg-white/[0.07]"
+                      className={`group flex h-full flex-col rounded-2xl border border-amber-300/15 bg-white/[0.045] p-5 transition-[border-color,background-color] duration-300 hover:border-amber-300/35 hover:bg-white/[0.07] ${
+                        section.cateringPackages.length === 3 && idx === 2
+                          ? "sm:col-span-2 lg:col-span-1"
+                          : ""
+                      }`}
                     >
                       {pkg.imageUrl && (
                         <div className="relative mb-4 h-28 overflow-hidden rounded-xl border border-white/10">
@@ -485,7 +491,7 @@ export default function MenuPreview({
                         href={buildWhatsAppUrl(whatsappNo, pkg.waText)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-5 inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 transition-colors hover:text-white"
+                        className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300/25 bg-amber-400/12 px-4 py-2.5 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/20 lg:mt-5 lg:w-fit lg:justify-start lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:text-[11px] lg:text-amber-300 lg:hover:bg-transparent lg:hover:text-white"
                       >
                         <span>Pesan / Konsultasi</span>
                         <span aria-hidden="true">&rarr;</span>

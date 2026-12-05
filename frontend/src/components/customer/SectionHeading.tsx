@@ -51,7 +51,7 @@ export default function SectionHeading({
       </div>
 
       <h2
-        className={`mt-5 font-display text-[2rem] font-bold leading-[1.08] tracking-tight sm:text-4xl lg:text-[2.85rem] ${headingColor}`}
+        className={`mt-4 sm:mt-5 font-display text-[1.75rem] font-bold leading-[1.12] tracking-tight sm:text-4xl sm:leading-[1.08] lg:text-[2.85rem] ${headingColor}`}
       >
         {heading}
       </h2>

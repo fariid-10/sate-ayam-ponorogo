@@ -37,6 +37,9 @@ export default async function Home() {
   );
   const about = content.aboutSection;
   const locations = content.locationsSection?.locations || [];
+  const hasArticles = articles.length > 0;
+  const articleSectionIndex = "04";
+  const locationSectionIndex = hasArticles ? "05" : "04";
 
   const marqueeItems = [
     content.storeName,
@@ -59,7 +62,7 @@ export default async function Home() {
       {/* HERO SECTION EDITORIAL */}
       <section
         id="hero"
-        className="relative isolate min-h-[92svh] overflow-hidden bg-[#170B04]"
+        className="relative isolate min-h-[82svh] overflow-hidden bg-[#170B04] sm:min-h-[74svh] lg:min-h-[92svh]"
       >
         {/* Cinematic Grilled-Sate Backdrop (Priority LCP Image) */}
         <Image
@@ -82,17 +85,20 @@ export default async function Home() {
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_12%_55%,rgba(184,91,20,0.22),transparent_48%),radial-gradient(circle_at_90%_88%,rgba(251,191,36,0.10),transparent_45%)]"
         />
 
-        <div className="relative z-10 mx-auto flex min-h-[92svh] w-full max-w-7xl flex-col justify-end px-4 pb-14 pt-32 sm:px-6 sm:pb-16 sm:pt-40 md:px-10">
+        <div className="relative z-10 mx-auto flex min-h-[82svh] w-full max-w-7xl flex-col justify-end px-4 pb-10 pt-24 sm:min-h-[74svh] sm:px-6 sm:pb-12 sm:pt-28 lg:min-h-[92svh] lg:pt-40 lg:pb-16 md:px-10">
           <div className="grid items-end gap-12 lg:grid-cols-12 lg:gap-10">
             <div className="lg:col-span-8">
               {/* Editorial Hairline Tagline */}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[10px] font-semibold uppercase tracking-[0.26em] text-amber-200/90 sm:text-[11px]">
-                <span className="h-px w-10 bg-amber-300/60" />
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-amber-200/90 sm:gap-x-4 sm:tracking-[0.26em] sm:text-[11px]">
+                <span className="h-px w-8 bg-amber-300/60 sm:w-10" />
                 <span>{content.heroTagline}</span>
                 {locations.length > 0 && (
                   <>
-                    <span aria-hidden="true" className="h-1 w-1 rounded-full bg-amber-400/70" />
-                    <span className="text-amber-200/65">
+                    <span
+                      aria-hidden="true"
+                      className="hidden h-1 w-1 rounded-full bg-amber-400/70 sm:inline-block"
+                    />
+                    <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-2.5 py-0.5 text-amber-200/80 sm:border-0 sm:bg-transparent sm:p-0 sm:text-amber-200/65">
                       {locations.length} Titik Lokasi
                     </span>
                   </>
@@ -100,10 +106,10 @@ export default async function Home() {
               </div>
 
               {/* Proportional Typography Hierarchy: Largest Title -> Italic Highlight */}
-              <h1 className="mt-6 max-w-3xl font-display text-[clamp(2.55rem,6.6vw,4.4rem)] font-bold leading-[1.03] tracking-[-0.03em] text-[#FFF9F0] drop-shadow-xl">
+              <h1 className="mt-5 sm:mt-6 max-w-3xl font-display text-[clamp(2.15rem,6.6vw,4.4rem)] font-bold leading-[1.03] tracking-[-0.03em] text-[#FFF9F0] drop-shadow-xl">
                 {content.heroTitle}
                 {content.heroTitleHighlight && (
-                  <span className="mt-3 block text-[clamp(1.45rem,3.2vw,2.05rem)] font-medium italic leading-snug text-[#F2C879]">
+                  <span className="mt-2.5 sm:mt-3 block text-[clamp(1.25rem,3.2vw,2.05rem)] font-medium italic leading-snug text-[#F2C879]">
                     <span className="relative inline-block">
                       {content.heroTitleHighlight}
                       <svg
@@ -131,7 +137,7 @@ export default async function Home() {
               </p>
 
               {/* Primary & Secondary CTAs */}
-              <div className="mt-9 flex w-full flex-col items-stretch gap-3.5 sm:w-auto sm:flex-row sm:items-center">
+              <div className="mt-7 sm:mt-9 flex w-full flex-col items-stretch gap-3.5 sm:w-auto sm:flex-row sm:items-center">
                 <a
                   href={whatsappUrl}
                   target="_blank"
@@ -158,8 +164,24 @@ export default async function Home() {
                 </Link>
               </div>
               {/* Keunggulan Folio Row */}
-              <div className="mt-12 border-t border-amber-200/15 pt-6 sm:mt-14">
-                <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3">
+              <div className="mt-7 border-t border-amber-200/15 pt-4 sm:mt-14 sm:pt-6">
+                {/* Compact Horizontal Pills on Phone */}
+                <div className="flex flex-wrap gap-2 sm:hidden">
+                  {content.heroHighlights.map((highlight, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/15 bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-amber-50/85"
+                    >
+                      <span className="font-display text-[10px] font-bold tabular-nums text-amber-400/85">
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                      <span>{highlight}</span>
+                    </span>
+                  ))}
+                </div>
+
+                {/* 3-Column Folio Strip on Tablet & Desktop */}
+                <div className="hidden grid-cols-3 gap-x-6 gap-y-4 sm:grid">
                   {content.heroHighlights.map((highlight, idx) => (
                     <div key={idx}>
                       <div className="flex items-center gap-2.5">
@@ -177,7 +199,7 @@ export default async function Home() {
               </div>
 
               {/* Compact Mobile Outlet & WhatsApp Strip */}
-              <div className="mt-8 rounded-2xl border border-amber-300/20 bg-[#1F0F06]/92 p-4 lg:hidden">
+              <div className="mt-6 rounded-2xl border border-amber-300/20 bg-[#1F0F06]/92 p-3.5 sm:mt-8 sm:p-4 lg:hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300/15 pb-3">
                   <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-300/85">
                     Outlet &amp; Jam Buka
@@ -326,7 +348,7 @@ export default async function Home() {
       {/* SECTION TENTANG KAMI */}
       <section
         id="about"
-        className="relative overflow-hidden border-t border-[#F0DFC8] bg-gradient-to-b from-[#FFF9F0] via-[#FBF1E2] to-[#FFF9F0] py-20 sm:py-28"
+        className="relative overflow-hidden border-t border-[#F0DFC8] bg-gradient-to-b from-[#FFF9F0] via-[#FBF1E2] to-[#FFF9F0] py-14 sm:py-20 lg:py-28"
       >
         <div
           aria-hidden="true"
@@ -335,7 +357,7 @@ export default async function Home() {
           {about.watermarkText || "PONOROGO"}
         </div>
         <div className="relative mx-auto max-w-6xl px-4 sm:px-6 md:px-10">
-          <ScrollReveal className="mb-14 sm:mb-16">
+          <ScrollReveal className="mb-10 sm:mb-16">
             <SectionHeading
               index="02"
               badge={about.badge}
@@ -344,13 +366,13 @@ export default async function Home() {
             />
           </ScrollReveal>
 
-          <div className="mb-16 grid grid-cols-1 items-stretch gap-7 lg:grid-cols-12 lg:gap-8">
+          <div className="mb-12 sm:mb-16 grid grid-cols-1 items-stretch gap-7 lg:grid-cols-12 lg:gap-8">
             {/* Left Philosophy Card */}
             <ScrollReveal className="h-full lg:col-span-7">
               <div className="group relative h-full">
                 <div
                   aria-hidden="true"
-                  className="absolute -inset-2 rounded-[2.25rem] border border-[#E3C9A6]/50"
+                  className="hidden sm:block absolute -inset-2 rounded-[2.25rem] border border-[#E3C9A6]/50"
                 />
                 <div className="relative flex h-full flex-col overflow-hidden rounded-[2rem] border border-[#EADBCC] bg-[#FFFCF6] shadow-sm transition-[border-color,box-shadow] duration-300 hover:border-[#A8451A]/45 hover:shadow-xl">
                   <div className="p-3 pb-0">
@@ -397,17 +419,17 @@ export default async function Home() {
                           </div>
                         </div>
                       )}
-                      <span className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full border border-[#E4C9A4] bg-[#FFF9EE]/96 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#8B3E13] shadow-sm">
+                      <span className="absolute bottom-3 left-3 max-w-[calc(60%-1rem)] truncate rounded-full border border-[#E4C9A4] bg-[#FFF9EE]/96 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#8B3E13] shadow-sm inline-flex items-center gap-2 sm:max-w-none sm:tracking-[0.14em]">
                         <span
                           aria-hidden="true"
                           className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#A8451A]"
                         />
-                        {about.philosophyLabel}
+                        <span className="truncate">{about.philosophyLabel}</span>
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex flex-1 flex-col justify-between p-6 sm:p-8">
+                  <div className="flex flex-1 flex-col justify-between p-5 sm:p-8">
                     <div>
                       <h3 className="font-display text-2xl font-bold leading-snug text-[#1C0D05] transition-colors group-hover:text-[#8B3E13] sm:text-[1.75rem]">
                         {about.philosophyTitle}
@@ -423,7 +445,7 @@ export default async function Home() {
                       </div>
                     </div>
 
-                    <div className="mt-6 grid grid-cols-1 gap-2.5 border-t border-[#F2E3D2] pt-5 sm:grid-cols-3">
+                    <div className="mt-6 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#F2E3D2] pt-5 sm:grid sm:grid-cols-3 sm:gap-2.5">
                       {about.highlights.map((highlight, idx) => (
                         <div
                           key={idx}
@@ -448,9 +470,9 @@ export default async function Home() {
               <div className="relative h-full">
                 <div
                   aria-hidden="true"
-                  className="absolute -inset-2 rounded-[2.25rem] border border-[#8B3E13]/20"
+                  className="hidden sm:block absolute -inset-2 rounded-[2.25rem] border border-[#8B3E13]/20"
                 />
-                <div className="relative flex h-full flex-col justify-between overflow-hidden rounded-[2rem] border border-amber-500/20 bg-gradient-to-br from-[#2A1508] via-[#201007] to-[#160B04] p-7 text-amber-50 shadow-xl transition-colors duration-300 hover:border-amber-400/40 sm:p-10">
+                <div className="relative flex h-full flex-col justify-between overflow-hidden rounded-[2rem] border border-amber-500/20 bg-gradient-to-br from-[#2A1508] via-[#201007] to-[#160B04] p-5 text-amber-50 shadow-xl transition-colors duration-300 hover:border-amber-400/40 sm:p-8 lg:p-10">
                   <div
                     aria-hidden="true"
                     className="paper-grain pointer-events-none absolute inset-0 opacity-20"
@@ -461,7 +483,7 @@ export default async function Home() {
                   />
                   <div
                     aria-hidden="true"
-                    className="absolute right-5 top-3 select-none font-display text-[7rem] leading-none text-amber-400/10"
+                    className="absolute right-5 top-3 select-none font-display text-[5rem] leading-none text-amber-400/10 sm:text-[7rem]"
                   >
                     &ldquo;
                   </div>
@@ -516,31 +538,37 @@ export default async function Home() {
           <div className="relative">
             <div
               aria-hidden="true"
+              className="absolute bottom-6 left-[1.35rem] top-6 w-px bg-gradient-to-b from-[#C89A63]/60 via-[#C89A63]/35 to-transparent sm:hidden"
+            />
+            <div
+              aria-hidden="true"
               className="absolute left-0 right-0 top-7 hidden h-px bg-gradient-to-r from-transparent via-[#C89A63]/50 to-transparent lg:block"
             />
-            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+            <div className="space-y-5 sm:space-y-0 sm:grid sm:grid-cols-2 sm:gap-8 lg:grid-cols-4 lg:gap-6">
               {about.steps.map((item, idx) => (
                 <ScrollReveal
                   key={item.step || idx}
                   delayMs={idx * 80}
                   className="h-full"
                 >
-                  <div className="group relative flex h-full flex-col">
-                    <div className="relative z-10 flex items-center gap-3">
-                      <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#E3C9A6] bg-[#FFF9EE] font-display text-lg font-bold text-[#8B3E13] shadow-sm transition-colors duration-300 group-hover:bg-[#1C0D05] group-hover:text-amber-200">
+                  <div className="group relative flex h-full flex-row items-start gap-4 sm:flex-col sm:gap-0">
+                    <div className="relative z-10 flex shrink-0 items-center gap-3">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E3C9A6] bg-[#FFF9EE] font-display text-sm font-bold text-[#8B3E13] shadow-sm transition-colors duration-300 group-hover:bg-[#1C0D05] group-hover:text-amber-200 sm:h-14 sm:w-14 sm:text-lg">
                         {item.step}
                       </span>
-                      <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#EADBCC] bg-white text-[#A8451A] transition-colors duration-300 group-hover:border-[#A8451A] group-hover:bg-[#A8451A] group-hover:text-white">
+                      <span className="hidden h-9 w-9 items-center justify-center rounded-xl border border-[#EADBCC] bg-white text-[#A8451A] transition-colors duration-300 group-hover:border-[#A8451A] group-hover:bg-[#A8451A] group-hover:text-white sm:flex">
                         {STORY_STEP_ICONS[idx % STORY_STEP_ICONS.length]}
                       </span>
                     </div>
 
-                    <h4 className="mt-5 font-display text-xl font-bold leading-snug text-[#1C0D05] transition-colors group-hover:text-[#8B3E13]">
-                      {item.title}
-                    </h4>
-                    <p className="mt-2 text-[13px] leading-relaxed text-[#6B4A33]">
-                      {item.desc}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="font-display text-lg font-bold leading-snug text-[#1C0D05] transition-colors group-hover:text-[#8B3E13] sm:mt-5 sm:text-xl">
+                        {item.title}
+                      </h4>
+                      <p className="mt-1.5 text-[13px] leading-relaxed text-[#6B4A33] sm:mt-2">
+                        {item.desc}
+                      </p>
+                    </div>
                   </div>
                 </ScrollReveal>
               ))}
@@ -556,16 +584,19 @@ export default async function Home() {
         whatsappDefaultMessage={content.whatsappDefaultMessage}
       />
 
-      <ArticleSection
-        articles={articles}
-        section={content.articlesSection}
-      />
+      {hasArticles && (
+        <ArticleSection
+          articles={articles}
+          section={content.articlesSection}
+          sectionIndex={articleSectionIndex}
+        />
+      )}
 
       <LocationSection
         section={content.locationsSection}
         whatsappNo={content.whatsappNo}
         reservationMessage={content.whatsappReservationMessage}
-        sectionIndex={articles.length > 0 ? "05" : "04"}
+        sectionIndex={locationSectionIndex}
       />
     </div>
   );
