@@ -18,7 +18,7 @@ router.get("/", asyncHandler(async (req, res) => {
   const prevYear = prevMonthDate.getUTCFullYear();
   const prevMonth = prevMonthDate.getUTCMonth() + 1;
 
-  const [allSales, allExpenses, allInventory, recentSalesRaw] = await Promise.all([
+  const [allSales, allExpenses, allInventory, recentSalesRaw, activeOnlineOrdersCount, activeShift] = await Promise.all([
     prisma.sale.findMany({
       where: { storeId: req.storeId },
       include: { items: { include: { product: true } } },
@@ -37,6 +37,17 @@ router.get("/", asyncHandler(async (req, res) => {
       },
       orderBy: [{ tanggalTransaksi: "desc" }, { id: "desc" }],
       take: 6,
+    }),
+    prisma.customerOrder.count({
+      where: {
+        storeId: req.storeId,
+        statusPesanan: { in: ["MENUNGGU_BAYAR", "DIPROSES", "SIAP_DIAMBIL"] },
+      },
+    }),
+    prisma.cashierShift.findFirst({
+      where: { storeId: req.storeId, waktuTutup: null },
+      include: { user: { select: { id: true, name: true } } },
+      orderBy: { waktuBuka: "desc" },
     }),
   ]);
 
@@ -325,6 +336,8 @@ router.get("/", asyncHandler(async (req, res) => {
     todayIncome,
     todayTxCount,
     todaySkewersSold,
+    activeOnlineOrdersCount,
+    activeShift,
     paymentBreakdown,
     topProducts,
     recentSales,

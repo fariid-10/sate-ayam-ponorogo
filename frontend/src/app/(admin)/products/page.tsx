@@ -22,6 +22,7 @@ export default function ProductsIndexPage() {
   const [applied, setApplied] = useState({ search: "", kategori: "", page: 1 });
   const [products, setProducts] = useState<PaginatedResponse<Product> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   const headerActions = useMemo(
     () => (
@@ -94,6 +95,20 @@ export default function ProductsIndexPage() {
   };
 
   const hasFilter = Boolean(applied.search || applied.kategori);
+
+  const handleToggleActive = async (product: Product) => {
+    setTogglingId(product.id);
+    try {
+      const res = await reportService.toggleProductActive(product.id);
+      showSuccess(res.message);
+      await fetchProducts();
+    } catch (err) {
+      if (err instanceof ApiError) showError(err.message);
+      else showError("Gagal mengubah status produk.");
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   return (
     <>
@@ -219,6 +234,11 @@ export default function ProductsIndexPage() {
                     );
                   }, 0);
                   const estMargin = product.harga_jual - estModal;
+                  const marginPct =
+                    product.harga_jual > 0
+                      ? Math.round((estMargin / product.harga_jual) * 1000) / 10
+                      : 0;
+                  const isLowMargin = estMargin < 0 || marginPct < 20;
 
                   return (
                     <tr key={product.id} className="hover:bg-neutral-50/70">
@@ -280,23 +300,41 @@ export default function ProductsIndexPage() {
                           Rp {formatRupiahNumber(product.harga_jual)}
                         </div>
                         <div
-                          className={`text-[11px] ${
-                            estMargin >= 0 ? "text-emerald-700" : "text-red-700"
+                          className={`text-[11px] font-medium ${
+                            estMargin < 0
+                              ? "text-red-700"
+                              : isLowMargin
+                              ? "text-amber-700"
+                              : "text-emerald-700"
                           }`}
                         >
-                          Margin Rp {formatRupiahNumber(estMargin)}
+                          Margin Rp {formatRupiahNumber(estMargin)} ({marginPct.toLocaleString("id-ID")}%)
                         </div>
-                      </td>
-                      <td data-label="Status" className="px-4 py-3.5 text-center">
-                        {product.is_active ? (
-                          <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Aktif
-                          </span>
-                        ) : (
-                          <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-neutral-100 text-neutral-600 border border-neutral-200">
-                            Nonaktif
+                        {isLowMargin && (
+                          <span className="mt-1 inline-flex px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
+                            {estMargin < 0 ? "Margin Negatif" : "Margin Tipis"}
                           </span>
                         )}
+                      </td>
+                      <td data-label="Status" className="px-4 py-3.5 text-center">
+                        <button
+                          type="button"
+                          disabled={togglingId === product.id}
+                          onClick={() => handleToggleActive(product)}
+                          title="Klik untuk ubah status aktif/nonaktif produk"
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors disabled:opacity-50 ${
+                            product.is_active
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                              : "bg-neutral-100 text-neutral-600 border-neutral-200 hover:bg-neutral-200"
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              product.is_active ? "bg-emerald-600" : "bg-neutral-400"
+                            }`}
+                          />
+                          {product.is_active ? "Aktif" : "Nonaktif"}
+                        </button>
                       </td>
                       <td data-label="Aksi" className="px-5 py-3.5 text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">

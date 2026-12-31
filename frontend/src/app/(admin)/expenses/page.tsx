@@ -34,17 +34,27 @@ export default function ExpensesIndexPage() {
   const [totalFilteredCount, setTotalFilteredCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const headerActions = useMemo(
-    () => (
-      <Link
-        href="/expenses/create"
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs sm:text-sm font-medium transition-colors"
-      >
-        + Catat Pengeluaran
-      </Link>
-    ),
-    []
-  );
+  const headerActions = useMemo(() => {
+    const expParams: Record<string, string> = {};
+    if (applied.dari) expParams.dari = applied.dari;
+    if (applied.sampai) expParams.sampai = applied.sampai;
+    return (
+      <>
+        <a
+          href={reportService.getReportExportUrl("expenses", expParams)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-700 text-xs sm:text-sm font-medium transition-colors"
+        >
+          Export CSV
+        </a>
+        <Link
+          href="/expenses/create"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs sm:text-sm font-medium transition-colors"
+        >
+          + Catat Pengeluaran
+        </Link>
+      </>
+    );
+  }, [applied.dari, applied.sampai]);
 
   useAdminPageHeader(
     "Pengeluaran Operasional & Bahan Baku",

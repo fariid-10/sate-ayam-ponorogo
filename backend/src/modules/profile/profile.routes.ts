@@ -2,21 +2,26 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../../config/database";
-import { authMiddleware } from "../../middlewares/authMiddleware";
+import {
+  authMiddleware,
+  getAuthCookieOptions,
+  signAuthToken,
+} from "../../middlewares/authMiddleware";
+import { asyncHandler } from "../../utils/asyncHandler";
 
 const router = Router();
 
 router.use(authMiddleware);
 
-router.get("/", async (req, res) => {
+router.get("/", asyncHandler(async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.user!.id },
     select: { id: true, name: true, email: true, role: true, emailVerifiedAt: true },
   });
   res.json({ user });
-});
+}));
 
-router.patch("/", async (req, res) => {
+router.patch("/", asyncHandler(async (req, res) => {
   const schema = z.object({
     name: z.string().min(1, "Name wajib diisi.").max(255),
     email: z.string().email("Format email tidak valid.").max(255),
@@ -60,12 +65,12 @@ router.patch("/", async (req, res) => {
   });
 
   res.json({ status: "profile-updated", user: updated });
-});
+}));
 
-router.put("/password", async (req, res) => {
+router.put("/password", asyncHandler(async (req, res) => {
   const schema = z.object({
     current_password: z.string().min(1, "Current password wajib diisi."),
-    password: z.string().min(8, "Password baru minimal 8 karakter."),
+    password: z.string().min(8, "Password baru minimal 8 karakter.").max(200),
     password_confirmation: z.string(),
   });
 
@@ -99,29 +104,33 @@ router.put("/password", async (req, res) => {
   }
 
   const hashedPassword = await bcrypt.hash(parsed.data.password, 12);
-  await prisma.user.update({
+  const updated = await prisma.user.update({
     where: { id: user.id },
-    data: { password: hashedPassword },
+    data: {
+      password: hashedPassword,
+      tokenVersion: { increment: 1 },
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      storeId: true,
+      tokenVersion: true,
+    },
   });
 
+  // Rotate current session cookie while revoking all other devices/sessions
+  const newToken = signAuthToken(updated, false);
+  res.cookie("sate_auth_token", newToken, getAuthCookieOptions(false));
+
   res.json({ status: "password-updated" });
-});
+}));
 
-router.delete("/", async (req, res) => {
-  const password = typeof req.body?.password === "string" ? req.body.password : "";
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
-
-  if (!password || !(await bcrypt.compare(password, user.password))) {
-    res.status(422).json({
-      message: "Password konfirmasi salah.",
-      errors: { password: ["Password yang dimasukkan tidak sesuai."] },
-    });
-    return;
-  }
-
-  await prisma.user.delete({ where: { id: user.id } });
-  res.clearCookie("sate_auth_token", { path: "/" });
-  res.json({ message: "Akun berhasil dihapus." });
+router.delete("/", (_req, res) => {
+  res.status(403).json({
+    message: "Penghapusan akun mandiri dinonaktifkan demi integritas audit. Hubungi administrator.",
+  });
 });
 
 export default router;

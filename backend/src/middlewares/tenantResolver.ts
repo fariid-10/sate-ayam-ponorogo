@@ -17,15 +17,19 @@ declare global {
   }
 }
 
-export function tenantResolver(req: Request, _res: Response, next: NextFunction): void {
-  const headerTenant = req.headers["x-store-id"];
-  const queryTenant = typeof req.query.store_id === "string" ? req.query.store_id : undefined;
+const VALID_STORE_ID = /^[a-z0-9-]{1,64}$/i;
 
-  req.storeId =
+export function tenantResolver(req: Request, _res: Response, next: NextFunction): void {
+  const defaultStoreId = process.env.DEFAULT_STORE_ID || "sate-mas-yudi";
+  const headerTenant = req.headers["x-store-id"];
+  const queryTenant = typeof req.query.store_id === "string" ? req.query.store_id.trim() : undefined;
+
+  const candidate =
     (typeof headerTenant === "string" && headerTenant.trim() !== "" ? headerTenant.trim() : undefined) ||
     queryTenant ||
     req.user?.storeId ||
-    "sate-mas-yudi";
+    defaultStoreId;
 
+  req.storeId = VALID_STORE_ID.test(candidate) ? candidate : defaultStoreId;
   next();
 }

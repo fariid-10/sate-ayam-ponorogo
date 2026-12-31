@@ -25,6 +25,22 @@ const compactRupiah = (value: number | string) => {
 
 const commonFont = { family: "Inter, system-ui, sans-serif", size: 11 };
 
+function getChartPalette() {
+  return {
+    primary: "#18181b",
+    primaryFill: "rgba(24, 24, 27, 0.07)",
+    secondary: "#e2e8f0",
+    secondaryBorder: "#94a3b8",
+    mutedBar: "#e4e4e7",
+    grid: "#f1f5f9",
+    ticks: "#64748b",
+    tooltipBg: "#18181b",
+    tooltipBorder: "#27272a",
+    tooltipTitle: "#ffffff",
+    tooltipBody: "#e4e4e7",
+  };
+}
+
 export default function RevenueChart({
   currentYear,
   chartData,
@@ -37,10 +53,11 @@ export default function RevenueChart({
   const monthlyCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const yearlyCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // 1. Pemasukan vs Pengeluaran Bar Chart (Monochrome Chart.js)
+  // 1. Pemasukan vs Pengeluaran Bar Chart
   useEffect(() => {
     const canvas = ieCanvasRef.current;
     if (!canvas) return;
+    const palette = getChartPalette();
 
     const instance = new Chart(canvas, {
       type: "bar",
@@ -50,15 +67,15 @@ export default function RevenueChart({
           {
             label: "Pemasukan",
             data: chartData.incomeMonthly,
-            backgroundColor: "#171717",
+            backgroundColor: palette.primary,
             borderRadius: 4,
             maxBarThickness: 16,
           },
           {
             label: "Pengeluaran",
             data: chartData.expenseMonthly,
-            backgroundColor: "#d4d4d4",
-            borderColor: "#a3a3a3",
+            backgroundColor: palette.secondary,
+            borderColor: palette.secondaryBorder,
             borderWidth: 1,
             borderRadius: 4,
             maxBarThickness: 16,
@@ -72,7 +89,11 @@ export default function RevenueChart({
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: "#171717",
+            backgroundColor: palette.tooltipBg,
+            borderColor: palette.tooltipBorder,
+            borderWidth: 1,
+            titleColor: palette.tooltipTitle,
+            bodyColor: palette.tooltipBody,
             padding: 10,
             cornerRadius: 6,
             callbacks: {
@@ -83,14 +104,14 @@ export default function RevenueChart({
         scales: {
           x: {
             grid: { display: false },
-            ticks: { color: "#737373", font: commonFont },
+            ticks: { color: palette.ticks, font: commonFont },
           },
           y: {
             beginAtZero: true,
-            grid: { color: "#f0f0f0" },
+            grid: { color: palette.grid },
             border: { display: false },
             ticks: {
-              color: "#737373",
+              color: palette.ticks,
               font: commonFont,
               callback: (val) => compactRupiah(val),
             },
@@ -109,9 +130,10 @@ export default function RevenueChart({
     let instance: Chart | null = null;
 
     if (activeTab === "mingguan" && weeklyCanvasRef.current) {
+      const palette = getChartPalette();
       const weeklyMax = Math.max(...chartData.weekly.totals, 0);
       const weeklyColors = chartData.weekly.totals.map((v) =>
-        v === weeklyMax && v > 0 ? "#171717" : "#d4d4d4"
+        v === weeklyMax && v > 0 ? palette.primary : palette.mutedBar
       );
 
       instance = new Chart(weeklyCanvasRef.current, {
@@ -134,7 +156,11 @@ export default function RevenueChart({
           plugins: {
             legend: { display: false },
             tooltip: {
-              backgroundColor: "#171717",
+              backgroundColor: palette.tooltipBg,
+              borderColor: palette.tooltipBorder,
+              borderWidth: 1,
+              titleColor: palette.tooltipTitle,
+              bodyColor: palette.tooltipBody,
               padding: 10,
               cornerRadius: 6,
               callbacks: {
@@ -144,17 +170,18 @@ export default function RevenueChart({
             },
           },
           scales: {
-            x: { grid: { display: false }, ticks: { color: "#737373", font: commonFont } },
+            x: { grid: { display: false }, ticks: { color: palette.ticks, font: commonFont } },
             y: {
               beginAtZero: true,
-              grid: { color: "#f0f0f0" },
+              grid: { color: palette.grid },
               border: { display: false },
-              ticks: { color: "#737373", font: commonFont, callback: (v) => compactRupiah(v) },
+              ticks: { color: palette.ticks, font: commonFont, callback: (v) => compactRupiah(v) },
             },
           },
         },
       });
     } else if (activeTab === "bulanan" && monthlyCanvasRef.current) {
+      const palette = getChartPalette();
       instance = new Chart(monthlyCanvasRef.current, {
         type: "line",
         data: {
@@ -163,14 +190,14 @@ export default function RevenueChart({
             {
               label: "Omzet Bulanan",
               data: chartData.monthly.totals,
-              borderColor: "#171717",
-              backgroundColor: "rgba(23, 23, 23, 0.06)",
+              borderColor: palette.primary,
+              backgroundColor: palette.primaryFill,
               borderWidth: 2,
               fill: true,
               tension: 0.3,
               pointRadius: 3.5,
               pointHoverRadius: 5,
-              pointBackgroundColor: "#171717",
+              pointBackgroundColor: palette.primary,
             },
           ],
         },
@@ -180,7 +207,11 @@ export default function RevenueChart({
           plugins: {
             legend: { display: false },
             tooltip: {
-              backgroundColor: "#171717",
+              backgroundColor: palette.tooltipBg,
+              borderColor: palette.tooltipBorder,
+              borderWidth: 1,
+              titleColor: palette.tooltipTitle,
+              bodyColor: palette.tooltipBody,
               padding: 10,
               cornerRadius: 6,
               callbacks: {
@@ -190,17 +221,18 @@ export default function RevenueChart({
             },
           },
           scales: {
-            x: { grid: { display: false }, ticks: { color: "#737373", font: commonFont } },
+            x: { grid: { display: false }, ticks: { color: palette.ticks, font: commonFont } },
             y: {
               beginAtZero: true,
-              grid: { color: "#f0f0f0" },
+              grid: { color: palette.grid },
               border: { display: false },
-              ticks: { color: "#737373", font: commonFont, callback: (v) => compactRupiah(v) },
+              ticks: { color: palette.ticks, font: commonFont, callback: (v) => compactRupiah(v) },
             },
           },
         },
       });
     } else if (activeTab === "tahunan" && yearlyCanvasRef.current) {
+      const palette = getChartPalette();
       const yearlyMax = Math.max(...chartData.yearly.totals, 0);
       instance = new Chart(yearlyCanvasRef.current, {
         type: "bar",
@@ -211,7 +243,7 @@ export default function RevenueChart({
               label: "Omzet Tahunan",
               data: chartData.yearly.totals,
               backgroundColor: chartData.yearly.totals.map((v) =>
-                v === yearlyMax && v > 0 ? "#171717" : "#a3a3a3"
+                v === yearlyMax && v > 0 ? palette.primary : palette.secondaryBorder
               ),
               borderRadius: 5,
               maxBarThickness: 56,
@@ -224,7 +256,11 @@ export default function RevenueChart({
           plugins: {
             legend: { display: false },
             tooltip: {
-              backgroundColor: "#171717",
+              backgroundColor: palette.tooltipBg,
+              borderColor: palette.tooltipBorder,
+              borderWidth: 1,
+              titleColor: palette.tooltipTitle,
+              bodyColor: palette.tooltipBody,
               padding: 10,
               cornerRadius: 6,
               callbacks: {
@@ -234,12 +270,12 @@ export default function RevenueChart({
             },
           },
           scales: {
-            x: { grid: { display: false }, ticks: { color: "#737373", font: commonFont } },
+            x: { grid: { display: false }, ticks: { color: palette.ticks, font: commonFont } },
             y: {
               beginAtZero: true,
-              grid: { color: "#f0f0f0" },
+              grid: { color: palette.grid },
               border: { display: false },
-              ticks: { color: "#737373", font: commonFont, callback: (v) => compactRupiah(v) },
+              ticks: { color: palette.ticks, font: commonFont, callback: (v) => compactRupiah(v) },
             },
           },
         },

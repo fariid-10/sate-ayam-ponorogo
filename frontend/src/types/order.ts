@@ -50,14 +50,87 @@ export interface CustomerOrder {
   namaPelanggan: string;
   noWhatsapp: string | null;
   tipePesanan: string;
+  nomorMeja?: string | null;
+  waktuAmbil?: string | null;
   metodePembayaran: PaymentMethod;
+  paymentProvider?: string | null;
   statusPesanan: OrderStatus;
   statusBayar: boolean;
   qrisReference: string | null;
+  qrisPayload?: string | null;
+  paymentUrl?: string | null;
+  paymentExpiredAt?: string | null;
   totalBayar: number;
   catatan: string | null;
+  saleId?: number | null;
   createdAt: string;
   items: CustomerOrderItem[];
+}
+
+export interface StorePublicStatus {
+  isStoreOpen: boolean;
+  enableSelfOrder: boolean;
+  paymentProvider: string;
+}
+
+export interface PromoBannerRecord {
+  id: number;
+  badge: string;
+  title: string;
+  description: string;
+  is_active: boolean;
+  sort_order: number;
+  starts_at: string | null;
+  ends_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CateringQueueItem {
+  id: number;
+  kodePesanan: string;
+  namaPemesan: string;
+  noWhatsapp: string | null;
+  namaAcara: string;
+  tanggalAcara: string;
+  waktuAcara: string | null;
+  lokasiPengiriman: string | null;
+  rincianPaket: string;
+  jumlahPorsi: number;
+  totalHarga: number;
+  uangMukaDp: number;
+  sisaBayar: number;
+  statusBayar: CateringPaymentStatus;
+  statusPesanan: CateringOrderStatus;
+  catatan: string | null;
+}
+
+export interface CateringSettleResponse {
+  message: string;
+  sale: {
+    id: number;
+    nomor_invoice: string;
+    total_pemasukan: number;
+    metode_pembayaran: PaymentMethod;
+  };
+  catering: {
+    id: number;
+    kodePesanan: string;
+    statusBayar: CateringPaymentStatus;
+    statusPesanan: CateringOrderStatus;
+  };
+  receipt: {
+    judulStruk: string;
+    nomorInvoice: string;
+    tanggal: string;
+    kasir: string;
+    metode: string;
+    pelanggan: string;
+    infoLokasi: string;
+    catatan: string;
+    items: Array<{ nama: string; qty: number; harga: number; subtotal: number }>;
+    total: number;
+  };
 }
 
 export interface CashierShift {
@@ -69,6 +142,143 @@ export interface CashierShift {
   kasAkhirFisik: number | null;
   catatanShift: string | null;
   user?: { id: number; name: string };
+  cashSales?: number;
+  nonCashSales?: number;
+  totalSales?: number;
+  txCount?: number;
+  expectedCash?: number;
+  discrepancy?: number | null;
+}
+
+export interface ReportSummaryData {
+  dari: string | null;
+  sampai: string | null;
+  totalRevenue: number;
+  estimatedHpp: number;
+  grossProfit: number;
+  grossMarginPct: number;
+  totalExpense: number;
+  netProfit: number;
+  netMarginPct: number;
+  salesCount: number;
+  expensesCount: number;
+  paymentBreakdown: Record<PaymentMethod, { total: number; transaksi: number; persentase: number }>;
+  expenseByCategory: Array<{ kategori: string; total: number; count: number }>;
+  topProducts: Array<{
+    nama_produk: string;
+    kategori: string;
+    qty: number;
+    omzet: number;
+    hpp: number;
+    labaKotor: number;
+  }>;
+}
+
+export interface ReportStatementProduct {
+  nama_produk: string;
+  kategori: string;
+  qty: number;
+  omzet: number;
+  hpp: number;
+  labaKotor: number;
+}
+
+export interface ReportStatementSaleRow {
+  id: number;
+  nomorInvoice: string;
+  tanggalTransaksi: string;
+  metodePembayaran: PaymentMethod;
+  totalPemasukan: number;
+  operator: string;
+  catatan: string | null;
+  totalQty: number;
+  itemsSummary: string;
+}
+
+export interface ReportStatementExpenseRow {
+  id: number;
+  tanggalPengeluaran: string;
+  namaPengeluaran: string;
+  kategori: string;
+  nominal: number;
+  operator: string;
+  keterangan: string | null;
+}
+
+export interface ReportStatementData {
+  documentNumber: string;
+  generatedAt: string;
+  printedBy: {
+    name: string;
+    email: string;
+  };
+  store: {
+    storeId: string;
+    name: string;
+    address: string;
+    phone: string;
+  };
+  summary: ReportSummaryData;
+  allProducts: ReportStatementProduct[];
+  salesLedger: ReportStatementSaleRow[];
+  expensesLedger: ReportStatementExpenseRow[];
+}
+
+export type CateringPaymentStatus = "BELUM_DP" | "DP_LUNAS" | "LUNAS";
+export type CateringOrderStatus = "BARU" | "DIPERSIAPKAN" | "SELESAI" | "DIBATALKAN";
+
+export interface CateringOrder {
+  id: number;
+  kodePesanan: string;
+  namaPemesan: string;
+  noWhatsapp: string | null;
+  namaAcara: string;
+  tanggalAcara: string;
+  waktuAcara: string | null;
+  lokasiPengiriman: string | null;
+  rincianPaket: string;
+  jumlahPorsi: number;
+  totalHarga: number;
+  uangMukaDp: number;
+  sisaBayar: number;
+  statusBayar: CateringPaymentStatus;
+  statusPesanan: CateringOrderStatus;
+  catatan: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user?: { id: number; name: string } | null;
+}
+
+export interface CateringSummary {
+  upcomingCount: number;
+  totalOmzet: number;
+  totalDpMasuk: number;
+  totalSisaPiutang: number;
+}
+
+export interface CustomerDirectoryEntry {
+  key: string;
+  nama: string;
+  noWhatsapp: string | null;
+  totalSelfOrders: number;
+  totalCateringOrders: number;
+  totalOrders: number;
+  totalSpent: number;
+  lastOrderAt: string;
+  sources: string[];
+}
+
+export interface AuditLogRecord {
+  id: number;
+  storeId: string;
+  userId: number | null;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  summary: string;
+  ipAddress: string | null;
+  createdAt: string;
+  user: { id: number; name: string; email: string } | null;
 }
 
 export interface DashboardInsight {
@@ -94,6 +304,8 @@ export interface DashboardData {
   todayIncome: number;
   todayTxCount: number;
   todaySkewersSold: number;
+  activeOnlineOrdersCount?: number;
+  activeShift?: CashierShift | null;
   paymentBreakdown: Record<PaymentMethod, { total: number; transaksi: number; persentase: number }>;
   topProducts: Array<{ nama_produk: string; kategori: string; total_qty: number; total_omzet: number }>;
   recentSales: Array<{

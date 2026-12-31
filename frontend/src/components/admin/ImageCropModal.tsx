@@ -226,7 +226,7 @@ function CropWorkspace({
             aspectRatio: `${aspectRatio}`,
             touchAction: "none",
           }}
-          className="relative w-full max-w-[540px] max-h-[50vh] overflow-hidden rounded-lg border-2 border-white/80 bg-neutral-900 cursor-grab active:cursor-grabbing select-none"
+          className="relative w-full max-w-[540px] max-h-[50vh] overflow-hidden rounded-lg border-2 border-white/80 bg-[#0B1020] cursor-grab active:cursor-grabbing select-none"
         >
           {imageSrc && (
             /* eslint-disable-next-line @next/next/no-img-element */

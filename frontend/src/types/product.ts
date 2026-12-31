@@ -1,7 +1,12 @@
 export type InventoryCategory = "tusukan" | "bumbu" | "kemasan";
 export type InventoryUnit = "tusuk" | "kg" | "pcs";
 export type ProductCategory = "Paket Sate" | "Satuan" | "Pelengkap";
-export type StockMutationType = "masuk" | "keluar_penjualan" | "produksi_dapur" | "rusak_basi";
+export type StockMutationType =
+  | "masuk"
+  | "keluar_penjualan"
+  | "produksi_dapur"
+  | "rusak_basi"
+  | "penyesuaian_opname";
 
 export interface InventoryItem {
   id: number;
@@ -62,6 +67,8 @@ export interface Product {
   kategori: ProductCategory;
   harga_jual: number;
   is_active: boolean;
+  is_available?: boolean;
+  max_qty?: number | null;
   deskripsi?: string | null;
   compositions: ProductComposition[];
   created_at?: string;

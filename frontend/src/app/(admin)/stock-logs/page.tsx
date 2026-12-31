@@ -19,6 +19,7 @@ const BADGE_MAP: Record<string, [string, string]> = {
   produksi_dapur: ["Produksi Dapur", "bg-neutral-900 text-white border-neutral-900"],
   keluar_penjualan: ["Keluar Penjualan", "bg-neutral-100 text-neutral-700 border-neutral-200"],
   rusak_basi: ["Rusak / Basi", "bg-red-50 text-red-700 border-red-200"],
+  penyesuaian_opname: ["Stock Opname", "bg-amber-50 text-amber-800 border-amber-200"],
 };
 
 export default function StockLogsPage() {
@@ -40,17 +41,27 @@ export default function StockLogsPage() {
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const headerActions = useMemo(
-    () => (
-      <Link
-        href="/inventory"
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-700 text-xs sm:text-sm font-medium transition-colors"
-      >
-        &larr; Daftar Stok
-      </Link>
-    ),
-    []
-  );
+  const headerActions = useMemo(() => {
+    const expParams: Record<string, string> = {};
+    if (applied.dari) expParams.dari = applied.dari;
+    if (applied.sampai) expParams.sampai = applied.sampai;
+    return (
+      <>
+        <a
+          href={reportService.getReportExportUrl("stock-logs", expParams)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-700 text-xs sm:text-sm font-medium transition-colors"
+        >
+          Export CSV
+        </a>
+        <Link
+          href="/inventory"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-700 text-xs sm:text-sm font-medium transition-colors"
+        >
+          &larr; Daftar Stok
+        </Link>
+      </>
+    );
+  }, [applied.dari, applied.sampai]);
 
   useAdminPageHeader(
     "Kartu Stok & Riwayat Mutasi",
@@ -156,6 +167,7 @@ export default function StockLogsPage() {
               <option value="produksi_dapur">Produksi Dapur</option>
               <option value="keluar_penjualan">Keluar Penjualan</option>
               <option value="rusak_basi">Rusak / Basi</option>
+              <option value="penyesuaian_opname">Stock Opname</option>
             </select>
           </div>
           <div className="sm:col-span-2">
@@ -249,7 +261,10 @@ export default function StockLogsPage() {
                 </tr>
               ) : (
                 logs.data.map((log) => {
-                  const isAddition = ["masuk", "produksi_dapur"].includes(log.jenis_mutasi);
+                  const isAddition =
+                    log.jenis_mutasi === "penyesuaian_opname"
+                      ? log.jumlah >= 0
+                      : ["masuk", "produksi_dapur"].includes(log.jenis_mutasi);
                   const [badgeLabel, badgeClass] = BADGE_MAP[log.jenis_mutasi] || [
                     log.jenis_mutasi,
                     "bg-neutral-100 text-neutral-700 border-neutral-200",
@@ -284,8 +299,7 @@ export default function StockLogsPage() {
                         }`}
                       >
                         {isAddition ? "+" : "-"}
-                        {log.formatted_jumlah ||
-                          formatStockValue(log.jumlah, log.inventory_item?.satuan)}{" "}
+                        {formatStockValue(Math.abs(log.jumlah), log.inventory_item?.satuan)}{" "}
                         <span className="text-xs font-normal text-neutral-500">
                           {log.inventory_item?.satuan}
                         </span>

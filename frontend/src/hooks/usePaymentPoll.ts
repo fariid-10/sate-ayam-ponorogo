@@ -4,14 +4,33 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "@/services/apiClient";
 import type { OrderStatus, PaymentMethod } from "@/types/order";
 
+export interface PaymentStatusItem {
+  id: number;
+  qty: number;
+  hargaSatuan: number;
+  subtotal: number;
+  product?: { namaProduk: string } | null;
+}
+
 export interface PaymentStatusState {
   id: number;
   nomorAntrean: string;
+  namaPelanggan?: string;
+  tipePesanan?: string;
+  nomorMeja?: string | null;
+  waktuAmbil?: string | null;
   statusPesanan: OrderStatus;
   statusBayar: boolean;
   totalBayar: number;
   metodePembayaran: PaymentMethod;
+  paymentProvider?: string | null;
   qrisReference: string | null;
+  qrisPayload?: string | null;
+  paymentUrl?: string | null;
+  paymentExpiredAt?: string | null;
+  saleId?: number | null;
+  createdAt?: string;
+  items?: PaymentStatusItem[];
 }
 
 export function usePaymentPoll(nomorAntrean: string | null, intervalMs = 3000) {

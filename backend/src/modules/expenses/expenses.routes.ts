@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../../config/database";
 import { authMiddleware } from "../../middlewares/authMiddleware";
 import { roleMiddleware } from "../../middlewares/roleMiddleware";
+import { writeAuditLog } from "../../utils/auditLogger";
 
 const router = Router();
 
@@ -164,6 +165,13 @@ router.put("/:id", async (req, res) => {
     },
   });
 
+  await writeAuditLog(req, {
+    action: "EXPENSE_UPDATE",
+    entity: "expense",
+    entityId: updated.id,
+    summary: `Memperbarui pengeluaran "${updated.namaPengeluaran}" (Rp ${target.nominal.toLocaleString("id-ID")} → Rp ${updated.nominal.toLocaleString("id-ID")}, kategori ${updated.kategori}).`,
+  });
+
   res.json({
     message: `Pengeluaran "${updated.namaPengeluaran}" berhasil diperbarui.`,
   });
@@ -178,6 +186,12 @@ router.delete("/:id", async (req, res) => {
   }
 
   await prisma.expense.delete({ where: { id } });
+  await writeAuditLog(req, {
+    action: "EXPENSE_DELETE",
+    entity: "expense",
+    entityId: target.id,
+    summary: `Menghapus pengeluaran "${target.namaPengeluaran}" sebesar Rp ${target.nominal.toLocaleString("id-ID")}.`,
+  });
   res.json({ message: `Pengeluaran "${target.namaPengeluaran}" berhasil dihapus.` });
 });
 

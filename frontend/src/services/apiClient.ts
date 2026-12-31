@@ -23,18 +23,13 @@ export async function apiFetch<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token =
-    typeof window !== "undefined" ? window.localStorage.getItem("sate_auth_token") : null;
-
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && options.body && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
   headers.set("x-store-id", STORE_ID);
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
 
+  // Authentication strictly relies on same-origin httpOnly cookies (anti-XSS token theft)
   const res = await fetch(`${BASE_API}${path}`, {
     ...options,
     headers,
@@ -45,9 +40,6 @@ export async function apiFetch<T>(
   const data = isJson ? await res.json() : null;
 
   if (!res.ok) {
-    if (res.status === 401 && typeof window !== "undefined") {
-      window.localStorage.removeItem("sate_auth_token");
-    }
     throw new ApiError(
       data?.message || `Permintaan gagal (${res.status})`,
       res.status,

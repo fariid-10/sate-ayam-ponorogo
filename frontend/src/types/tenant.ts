@@ -6,6 +6,45 @@ export interface AuthUser {
   email: string;
   role: UserRole;
   storeId: string;
+  isActive?: boolean;
+}
+
+export type PaymentProviderType = "midtrans" | "xendit" | "manual_qris";
+export type PaymentEnvironmentType = "sandbox" | "production";
+
+export interface StoreSettingsData {
+  storeId: string;
+  paymentProvider: PaymentProviderType;
+  paymentEnvironment: PaymentEnvironmentType;
+  midtransMerchantId: string;
+  midtransClientKey: string;
+  hasMidtransServerKey: boolean;
+  midtransServerKeyMasked: string;
+  xenditPublicKey: string;
+  hasXenditSecretKey: boolean;
+  xenditSecretKeyMasked: string;
+  hasXenditCallbackToken: boolean;
+  xenditCallbackTokenMasked: string;
+  hasWebhookSecret: boolean;
+  webhookSecretMasked: string;
+  isStoreOpen: boolean;
+  enableSelfOrder: boolean;
+  gatewayStatus: "configured" | "incomplete" | "manual";
+  webhookUrls: {
+    midtrans: string;
+    xendit: string;
+  };
+  updatedAt: string | null;
+}
+
+export interface PaymentTestResult {
+  ok: boolean;
+  status: "ready" | "warning" | "incomplete";
+  checks: Array<{
+    label: string;
+    ok: boolean;
+    detail: string;
+  }>;
 }
 
 export interface PaginatedResponse<T> {

@@ -32,7 +32,7 @@ export default function LoginPage() {
     setFieldErrors({});
 
     try {
-      const res = await apiFetch<{ message: string; token: string; user: AuthUser }>(
+      const res = await apiFetch<{ message: string; user: AuthUser }>(
         "/auth/login",
         {
           method: "POST",
@@ -41,7 +41,8 @@ export default function LoginPage() {
       );
 
       if (typeof window !== "undefined") {
-        window.localStorage.setItem("sate_auth_token", res.token);
+        // Clear any legacy token stored in localStorage (auth now uses httpOnly cookies only)
+        window.localStorage.removeItem("sate_auth_token");
       }
 
       router.replace(res.user.role === "kasir" ? "/terminal" : "/dashboard");

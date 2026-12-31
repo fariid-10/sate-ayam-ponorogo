@@ -5,8 +5,24 @@ import type {
   Product,
   StockLogItem,
 } from "@/types/product";
-import type { DashboardData, ExpenseRecord } from "@/types/order";
-import type { AuthUser, PaginatedResponse } from "@/types/tenant";
+import type {
+  AuditLogRecord,
+  CashierShift,
+  CateringOrder,
+  CateringSummary,
+  CustomerDirectoryEntry,
+  DashboardData,
+  ExpenseRecord,
+  PromoBannerRecord,
+  ReportStatementData,
+  ReportSummaryData,
+} from "@/types/order";
+import type {
+  AuthUser,
+  PaginatedResponse,
+  PaymentTestResult,
+  StoreSettingsData,
+} from "@/types/tenant";
 
 export const reportService = {
   // Dashboard Analytics
@@ -45,7 +61,13 @@ export const reportService = {
 
   adjustStock: (
     id: number | string,
-    payload: { jenis_mutasi: string; jumlah: number; keterangan?: string }
+    payload: {
+      jenis_mutasi: string;
+      jumlah: number;
+      keterangan?: string;
+      record_expense?: boolean;
+      expense_nominal?: number;
+    }
   ) =>
     apiFetch<{ message: string }>(`/inventory/${id}/adjust-stock`, {
       method: "POST",
@@ -85,6 +107,12 @@ export const reportService = {
 
   deleteProduct: (id: number | string) =>
     apiFetch<{ message: string }>(`/products/${id}`, { method: "DELETE" }),
+
+  toggleProductActive: (id: number | string, is_active?: boolean) =>
+    apiFetch<{ message: string; product: Product }>(`/products/${id}/toggle-active`, {
+      method: "PATCH",
+      body: JSON.stringify(typeof is_active === "boolean" ? { is_active } : {}),
+    }),
 
   // Expenses
   getExpenses: (params: Record<string, string>) => {
@@ -139,7 +167,8 @@ export const reportService = {
       body: JSON.stringify({ password }),
     }),
 
-  getUsers: () => apiFetch<{ users: Array<AuthUser & { createdAt: string }> }>("/auth/users"),
+  getUsers: () =>
+    apiFetch<{ users: Array<AuthUser & { createdAt: string; isActive: boolean }> }>("/auth/users"),
 
   createUser: (payload: {
     name: string;
@@ -147,11 +176,144 @@ export const reportService = {
     password: string;
     role: "admin" | "kasir";
   }) =>
-    apiFetch<{ message: string; user: AuthUser & { createdAt: string } }>("/auth/users", {
+    apiFetch<{ message: string; user: AuthUser & { createdAt: string; isActive: boolean } }>(
+      "/auth/users",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  updateUser: (
+    id: number | string,
+    payload: {
+      name?: string;
+      email?: string;
+      role?: "admin" | "kasir";
+      is_active?: boolean;
+      password?: string;
+    }
+  ) =>
+    apiFetch<{ message: string; user: AuthUser & { createdAt: string; isActive: boolean } }>(
+      `/auth/users/${id}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  deleteUser: (id: number | string) =>
+    apiFetch<{ message: string }>(`/auth/users/${id}`, { method: "DELETE" }),
+
+  // Store & Payment Gateway Settings (Midtrans / Xendit)
+  getStoreSettings: () => apiFetch<{ settings: StoreSettingsData }>("/settings"),
+
+  updateStoreSettings: (payload: Record<string, unknown>) =>
+    apiFetch<{ message: string; settings: StoreSettingsData }>("/settings", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  testPaymentSettings: () =>
+    apiFetch<PaymentTestResult>("/settings/test-payment", { method: "POST" }),
+
+  // Reports & Exports
+  getReportSummary: (params: Record<string, string>) => {
+    const qs = new URLSearchParams(params).toString();
+    return apiFetch<ReportSummaryData>(`/reports/summary${qs ? `?${qs}` : ""}`);
+  },
+
+  getReportStatement: (params: Record<string, string>) => {
+    const qs = new URLSearchParams(params).toString();
+    return apiFetch<ReportStatementData>(`/reports/statement${qs ? `?${qs}` : ""}`);
+  },
+
+  getReportExportUrl: (
+    type: "sales" | "expenses" | "stock-logs" | "pnl",
+    params: Record<string, string> = {}
+  ) => {
+    const baseApi = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
+    const qs = new URLSearchParams({ type, ...params }).toString();
+    return `${baseApi}/reports/export?${qs}`;
+  },
+
+  // Cashier Shift History (Admin)
+  getShiftsHistory: (params: Record<string, string> = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return apiFetch<{ activeShift: CashierShift | null; history: CashierShift[] }>(
+      `/orders/shifts/history${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  // Stock Opname
+  submitStockOpname: (payload: {
+    catatan?: string;
+    items: Array<{ inventory_item_id: number; stok_fisik: number }>;
+  }) =>
+    apiFetch<{
+      message: string;
+      adjustedCount: number;
+      unchangedCount: number;
+      totalVarianceValue: number;
+    }>("/inventory/opname", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
 
-  deleteUser: (id: number | string) =>
-    apiFetch<{ message: string }>(`/auth/users/${id}`, { method: "DELETE" }),
+  getOpnameHistory: () =>
+    apiFetch<{ logs: StockLogItem[] }>("/inventory/opname/history"),
+
+  // Customers & Catering
+  getCustomerDirectory: (search?: string) => {
+    const qs = search ? `?search=${encodeURIComponent(search)}` : "";
+    return apiFetch<{ customers: CustomerDirectoryEntry[] }>(`/customers/directory${qs}`);
+  },
+
+  getCateringOrders: (params: Record<string, string> = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return apiFetch<{ orders: CateringOrder[]; summary: CateringSummary }>(
+      `/customers/catering${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  createCateringOrder: (payload: Record<string, unknown>) =>
+    apiFetch<{ message: string; order: CateringOrder }>("/customers/catering", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateCateringOrder: (id: number | string, payload: Record<string, unknown>) =>
+    apiFetch<{ message: string; order: CateringOrder }>(`/customers/catering/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteCateringOrder: (id: number | string) =>
+    apiFetch<{ message: string }>(`/customers/catering/${id}`, { method: "DELETE" }),
+
+  // Audit Logs
+  getAuditLogs: (params: Record<string, string> = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return apiFetch<{ logs: PaginatedResponse<AuditLogRecord> }>(
+      `/audit-logs${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  // Promo Banners (Admin CRUD for /cart PromoSlider)
+  getPromos: () => apiFetch<{ promos: PromoBannerRecord[] }>("/promos"),
+
+  createPromo: (payload: Record<string, unknown>) =>
+    apiFetch<{ message: string; promo: PromoBannerRecord }>("/promos", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updatePromo: (id: number | string, payload: Record<string, unknown>) =>
+    apiFetch<{ message: string; promo: PromoBannerRecord }>(`/promos/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  deletePromo: (id: number | string) =>
+    apiFetch<{ message: string }>(`/promos/${id}`, { method: "DELETE" }),
 };

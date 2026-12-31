@@ -6,6 +6,7 @@ import { reportService } from "@/services/reportService";
 import { ApiError } from "@/services/apiClient";
 import type { DashboardData } from "@/types/order";
 import RevenueChart from "@/components/admin/RevenueChart";
+import DashboardBusinessInsights from "@/components/admin/DashboardBusinessInsights";
 import TransactionTable from "@/components/admin/TransactionTable";
 import { useAdminPageHeader, useAdminShell } from "@/components/admin/AdminShellContext";
 import { formatRupiahNumber } from "@/components/ui/Table";
@@ -40,26 +41,35 @@ export default function AdminDashboardPage() {
     };
   }, [selectedYear, showError]);
 
-  const yearSelector = useMemo(() => {
-    if (!data) return null;
+  const headerActions = useMemo(() => {
     return (
-      <div className="flex items-center">
-        <label htmlFor="dashboard-year" className="sr-only">
-          Pilih Tahun Analitik
-        </label>
-        <select
-          id="dashboard-year"
-          name="year"
-          value={data.currentYear}
-          onChange={(e) => setSelectedYear(Number(e.target.value))}
-          className="rounded-lg border-neutral-300 bg-white text-xs sm:text-sm font-medium text-neutral-800 !py-1.5 !pl-3 !pr-8 focus:border-neutral-900 focus:ring-neutral-900 tabular-nums"
+      <div className="flex items-center gap-2">
+        {data && (
+          <>
+            <label htmlFor="dashboard-year" className="sr-only">
+              Pilih Tahun Analitik
+            </label>
+            <select
+              id="dashboard-year"
+              name="year"
+              value={data.currentYear}
+              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              className="rounded-lg border-neutral-300 bg-white text-xs sm:text-sm font-medium text-neutral-800 !py-1.5 !pl-3 !pr-8 focus:border-neutral-900 focus:ring-neutral-900 tabular-nums"
+            >
+              {data.availableYears.map((yr) => (
+                <option key={yr} value={yr}>
+                  Tahun {yr}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+        <Link
+          href="/reports"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs sm:text-sm font-medium transition-colors"
         >
-          {data.availableYears.map((yr) => (
-            <option key={yr} value={yr}>
-              Tahun {yr}
-            </option>
-          ))}
-        </select>
+          Laporan &amp; Export
+        </Link>
       </div>
     );
   }, [data]);
@@ -69,7 +79,7 @@ export default function AdminDashboardPage() {
     `Ringkasan performa keuangan, tren penjualan, dan ketersediaan stok — ${
       data?.currentMonthLabel || ""
     }`,
-    yearSelector
+    headerActions
   );
 
   if (loading && !data) {
@@ -100,6 +110,7 @@ export default function AdminDashboardPage() {
   const hasInventory = data.allInventorySnapshot.length > 0;
   const hasSales = data.recentSales.length > 0;
   const showOnboarding = !hasInventory || !hasSales;
+  const activeOrders = data.activeOnlineOrdersCount ?? 0;
 
   return (
     <>
@@ -112,14 +123,14 @@ export default function AdminDashboardPage() {
                 Panduan Mulai Cepat
               </h2>
               <p className="text-xs text-neutral-500 mt-0.5">
-                Ikuti urutan langkah berikut untuk menyiapkan data usaha dan tampilan website Anda.
+                Ikuti urutan langkah berikut untuk menyiapkan data usaha, pembayaran, dan tampilan website Anda.
               </p>
             </div>
             <Link
-              href="/cms"
+              href="/settings"
               className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-medium"
             >
-              Kelola Website &amp; Artikel
+              Atur Pembayaran (QRIS)
             </Link>
           </div>
 
@@ -184,14 +195,84 @@ export default function AdminDashboardPage() {
                 </span>
               </div>
               <p className="text-xs text-neutral-500">
-                Catat transaksi harian atau gunakan layar Terminal Kasir POS.
+                Catat transaksi harian langsung dari panel penjualan.
               </p>
             </Link>
           </div>
         </section>
       )}
 
-      {/* KPI Cards (Clean Monochrome) */}
+      {/* Today's Operational Pulse */}
+      <section
+        aria-label="Ringkasan Operasional Hari Ini"
+        className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-neutral-100">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-700">
+              Operasional Hari Ini
+            </h2>
+          </div>
+          {data.activeShift ? (
+            <Link
+              href="/shifts"
+              className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-medium hover:bg-emerald-100 transition-colors"
+            >
+              Shift aktif: {data.activeShift.user?.name || "Kasir"} &rarr;
+            </Link>
+          ) : (
+            <Link
+              href="/shifts"
+              className="text-xs text-neutral-500 hover:text-neutral-900 transition-colors"
+            >
+              Belum ada shift kasir aktif &rarr;
+            </Link>
+          )}
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <div className="text-xs text-neutral-500">Omzet Hari Ini</div>
+            <div className="mt-1 text-lg sm:text-xl font-semibold text-neutral-950 tabular-nums">
+              Rp {formatRupiahNumber(data.todayIncome)}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-neutral-500">Transaksi Hari Ini</div>
+            <div className="mt-1 text-lg sm:text-xl font-semibold text-neutral-950 tabular-nums">
+              {formatRupiahNumber(data.todayTxCount)}{" "}
+              <span className="text-xs font-normal text-neutral-500">invoice</span>
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-neutral-500">Item / Porsi Terjual</div>
+            <div className="mt-1 text-lg sm:text-xl font-semibold text-neutral-950 tabular-nums">
+              {formatRupiahNumber(data.todaySkewersSold)}{" "}
+              <span className="text-xs font-normal text-neutral-500">item</span>
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-neutral-500">Pesanan Online Aktif</div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span
+                className={`text-lg sm:text-xl font-semibold tabular-nums ${
+                  activeOrders > 0 ? "text-amber-700" : "text-neutral-950"
+                }`}
+              >
+                {activeOrders}
+              </span>
+              <Link
+                href="/online-orders"
+                className="text-xs font-medium text-neutral-600 hover:text-neutral-950 underline-offset-4 hover:underline"
+              >
+                Pantau &rarr;
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* KPI Cards (Clean Light Professional) */}
       <section
         aria-label="Indikator Kinerja Utama"
         className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
@@ -395,11 +476,18 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
-      {/* Main Charts Section (Chart.js Monochrome) */}
+      {/* Main Charts Section (Chart.js Clean Light) */}
       <RevenueChart
         currentYear={data.currentYear}
         chartData={data.chartData}
         insights={data.insights}
+      />
+
+      {/* Payment Breakdown & Top Products */}
+      <DashboardBusinessInsights
+        currentMonthLabel={data.currentMonthLabel}
+        paymentBreakdown={data.paymentBreakdown}
+        topProducts={data.topProducts}
       />
 
       {/* Operational Snapshot Row */}

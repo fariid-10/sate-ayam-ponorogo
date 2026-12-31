@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { orderService } from "@/services/orderService";
+import { reportService } from "@/services/reportService";
 import { ApiError } from "@/services/apiClient";
 import type { SaleRecord } from "@/types/order";
 import type { PaginatedResponse } from "@/types/tenant";
@@ -34,17 +35,27 @@ export default function SalesIndexPage() {
   const [totalFilteredCount, setTotalFilteredCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const headerActions = useMemo(
-    () => (
-      <Link
-        href="/sales/create"
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs sm:text-sm font-medium transition-colors"
-      >
-        + Catat Penjualan
-      </Link>
-    ),
-    []
-  );
+  const headerActions = useMemo(() => {
+    const expParams: Record<string, string> = {};
+    if (applied.dari) expParams.dari = applied.dari;
+    if (applied.sampai) expParams.sampai = applied.sampai;
+    return (
+      <>
+        <a
+          href={reportService.getReportExportUrl("sales", expParams)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-700 text-xs sm:text-sm font-medium transition-colors"
+        >
+          Export CSV
+        </a>
+        <Link
+          href="/sales/create"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs sm:text-sm font-medium transition-colors"
+        >
+          + Catat Penjualan
+        </Link>
+      </>
+    );
+  }, [applied.dari, applied.sampai]);
 
   useAdminPageHeader(
     "Transaksi Penjualan & Pemasukan",
@@ -271,7 +282,7 @@ export default function SalesIndexPage() {
                       Belum ada transaksi penjualan tercatat
                     </p>
                     <p className="text-xs text-neutral-500 mt-1 mb-4">
-                      Catat transaksi penjualan baru atau gunakan mode Kasir POS untuk mencatat penjualan harian.
+                      Catat transaksi penjualan harian dengan pemotongan stok bahan baku otomatis.
                     </p>
                     <Link
                       href="/sales/create"

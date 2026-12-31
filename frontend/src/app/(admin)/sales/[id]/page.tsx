@@ -85,22 +85,30 @@ export default function SaleShowPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100">
-              {sale.items.map((item) => (
-                <tr key={item.id}>
-                  <th scope="row" className="px-6 py-3.5 text-neutral-950 font-medium">
-                    {item.product?.nama_produk || "Produk terhapus"}
-                  </th>
-                  <td className="px-4 py-3.5 text-right tabular-nums text-neutral-600">
-                    Rp {formatRupiahNumber(item.harga_satuan)}
-                  </td>
-                  <td className="px-4 py-3.5 text-right tabular-nums text-neutral-950 font-medium">
-                    {formatRupiahNumber(item.qty_terjual)}
-                  </td>
-                  <td className="px-6 py-3.5 text-right tabular-nums font-semibold text-neutral-950">
-                    Rp {formatRupiahNumber(item.subtotal)}
+              {sale.items.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-6 py-8 text-center text-sm text-neutral-500">
+                    Transaksi paket / pelunasan catering — rincian pesanan tercatat pada metadata catatan transaksi di samping.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                sale.items.map((item) => (
+                  <tr key={item.id}>
+                    <th scope="row" className="px-6 py-3.5 text-neutral-950 font-medium">
+                      {item.product?.nama_produk || "Produk terhapus"}
+                    </th>
+                    <td className="px-4 py-3.5 text-right tabular-nums text-neutral-600">
+                      Rp {formatRupiahNumber(item.harga_satuan)}
+                    </td>
+                    <td className="px-4 py-3.5 text-right tabular-nums text-neutral-950 font-medium">
+                      {formatRupiahNumber(item.qty_terjual)}
+                    </td>
+                    <td className="px-6 py-3.5 text-right tabular-nums font-semibold text-neutral-950">
+                      Rp {formatRupiahNumber(item.subtotal)}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
             <tfoot className="bg-neutral-50 border-t border-neutral-200">
               <tr>

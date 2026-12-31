@@ -5,7 +5,7 @@ interface QrisDisplayProps {
   totalBayar: number;
   qrisReference: string | null;
   isPaid: boolean;
-  onSimulatePay?: () => void;
+  paymentProvider?: string | null;
 }
 
 export default function QrisDisplay({
@@ -13,7 +13,6 @@ export default function QrisDisplay({
   totalBayar,
   qrisReference,
   isPaid,
-  onSimulatePay,
 }: QrisDisplayProps) {
   return (
     <div className="bg-white border border-[#EADBCC] rounded-3xl p-6 sm:p-8 text-center shadow-lg max-w-md mx-auto">
@@ -21,7 +20,7 @@ export default function QrisDisplay({
         Nomor Antrean: {nomorAntrean}
       </span>
 
-      <div className="mt-4 text-2xl font-extrabold text-[#1C0D05] tabular-nums">
+      <div className="mt-4 text-3xl font-extrabold text-[#1C0D05] tabular-nums">
         Rp {totalBayar.toLocaleString("id-ID")}
       </div>
 
@@ -29,43 +28,25 @@ export default function QrisDisplay({
         <div className="my-6 p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-2">
           <div className="text-base font-bold text-emerald-700">Pembayaran Berhasil Diterima!</div>
           <p className="text-xs text-emerald-800">
-            Pesanan Anda sedang disiapkan di panggangan dapur Mas Yudi.
+            Pesanan Anda sedang diproses di panggangan dapur Mas Yudi.
           </p>
         </div>
       ) : (
-        <>
-          <div className="my-6 mx-auto w-52 h-52 rounded-2xl border-2 border-dashed border-[#8B3E13]/40 bg-[#FFFBF5] flex flex-col items-center justify-center p-4">
-            <div className="grid grid-cols-5 gap-1.5 w-32 h-32 p-2 bg-white border border-stone-200 rounded-xl">
-              {Array.from({ length: 25 }).map((_, i) => (
-                <div
-                  key={i}
-                  className={`rounded-xs ${
-                    [0, 1, 3, 4, 5, 9, 12, 15, 19, 20, 21, 23, 24].includes(i)
-                      ? "bg-[#1C0D05]"
-                      : "bg-amber-200/40"
-                  }`}
-                />
-              ))}
-            </div>
-            <span className="mt-2 text-[10px] font-mono text-[#6B462C]">
-              {qrisReference || `QRIS-${nomorAntrean}`}
-            </span>
+        <div className="my-6 p-5 rounded-2xl border border-amber-200 bg-[#FFFBF5] space-y-3">
+          <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">
+            Menunggu Pembayaran QRIS
           </div>
-
-          <p className="text-xs text-[#6B462C] mb-4">
-            Scan kode QRIS di atas melalui m-Banking / e-Wallet Anda. Status akan terupdate otomatis.
+          <p className="text-xs text-[#6B462C] leading-relaxed">
+            Silakan lakukan pembayaran QRIS di meja kasir dengan menunjukkan nomor antrean{" "}
+            <strong className="text-[#1C0D05] font-mono">{nomorAntrean}</strong>. Status pesanan
+            akan diperbarui otomatis setelah kasir mengonfirmasi pembayaran.
           </p>
-
-          {onSimulatePay && (
-            <button
-              type="button"
-              onClick={onSimulatePay}
-              className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
-            >
-              Simulasikan Pembayaran Lunas (Mode Demo)
-            </button>
+          {qrisReference && (
+            <div className="pt-2 border-t border-amber-200/70 text-[11px] font-mono text-[#8B3E13]">
+              Ref: {qrisReference}
+            </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );

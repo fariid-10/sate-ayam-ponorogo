@@ -2,14 +2,22 @@ import { apiFetch } from "./apiClient";
 import type { Product } from "@/types/product";
 import type {
   CashierShift,
+  CateringQueueItem,
+  CateringSettleResponse,
   CustomerOrder,
   OrderStatus,
   PaymentMethod,
+  PromoBannerRecord,
   SaleRecord,
+  StorePublicStatus,
 } from "@/types/order";
 import type { PaginatedResponse } from "@/types/tenant";
 
 export const orderService = {
+  getStoreStatus: () => apiFetch<StorePublicStatus>("/orders/store-status"),
+
+  getPublicPromos: () => apiFetch<{ promos: PromoBannerRecord[] }>("/promos/public"),
+
   getPublicProducts: () => apiFetch<{ products: Product[] }>("/products/public"),
 
   getActiveProducts: () => apiFetch<{ products: Product[] }>("/products/active"),
@@ -18,6 +26,8 @@ export const orderService = {
     nama_pelanggan: string;
     no_whatsapp?: string;
     tipe_pesanan: "Dine-in" | "Takeaway";
+    nomor_meja?: string;
+    waktu_ambil?: string;
     metode_pembayaran: PaymentMethod;
     catatan?: string;
     items: Array<{ product_id: number; qty: number }>;
@@ -30,10 +40,29 @@ export const orderService = {
   trackOrder: (nomorAntrean: string) =>
     apiFetch<{ order: CustomerOrder }>(`/orders/track/${encodeURIComponent(nomorAntrean)}`),
 
-  getOrdersQueue: (status?: OrderStatus) => {
-    const qs = status ? `?status=${encodeURIComponent(status)}` : "";
-    return apiFetch<{ orders: CustomerOrder[] }>(`/orders${qs}`);
+  getOrdersQueue: (status?: OrderStatus, today?: boolean) => {
+    const sp = new URLSearchParams();
+    if (status) sp.set("status", status);
+    if (today) sp.set("today", "true");
+    const qs = sp.toString();
+    return apiFetch<{ orders: CustomerOrder[] }>(`/orders${qs ? `?${qs}` : ""}`);
   },
+
+  getCateringQueue: () =>
+    apiFetch<{ orders: CateringQueueItem[] }>("/orders/catering-queue"),
+
+  settleCateringOrder: (
+    id: number,
+    payload: {
+      metode_pembayaran: PaymentMethod;
+      catatan?: string;
+      mark_completed?: boolean;
+    }
+  ) =>
+    apiFetch<CateringSettleResponse>(`/orders/catering/${id}/settle`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   updateOrderStatus: (id: number, status_pesanan: OrderStatus, status_bayar?: boolean) =>
     apiFetch<{ message: string; order: CustomerOrder }>(`/orders/${id}/status`, {

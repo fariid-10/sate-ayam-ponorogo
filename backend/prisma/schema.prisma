@@ -35,6 +35,20 @@ enum StockMutationType {
   keluar_penjualan
   produksi_dapur
   rusak_basi
+  penyesuaian_opname
+}
+
+enum CateringPaymentStatus {
+  BELUM_DP
+  DP_LUNAS
+  LUNAS
+}
+
+enum CateringOrderStatus {
+  BARU
+  DIPERSIAPKAN
+  SELESAI
+  DIBATALKAN
 }
 
 enum OrderStatus {
@@ -53,6 +67,8 @@ model User {
   emailVerifiedAt DateTime?     @map("email_verified_at")
   password        String
   role            UserRole      @default(admin)
+  isActive        Boolean       @default(true) @map("is_active")
+  tokenVersion    Int           @default(1) @map("token_version")
   rememberToken   String?       @map("remember_token")
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
@@ -61,6 +77,8 @@ model User {
   expenses        Expense[]
   stockLogs       StockLog[]
   shifts          CashierShift[]
+  cateringOrders  CateringOrder[]
+  auditLogs       AuditLog[]
 
   @@index([storeId])
   @@map("users")
@@ -121,18 +139,20 @@ model ProductComposition {
 }
 
 model Sale {
-  id               Int           @id @default(autoincrement())
-  storeId          String        @default("sate-mas-yudi") @map("store_id")
-  userId           Int           @map("user_id")
-  nomorInvoice     String        @unique @map("nomor_invoice")
-  tanggalTransaksi DateTime      @db.Date @map("tanggal_transaksi")
-  totalPemasukan   Int           @map("total_pemasukan")
-  metodePembayaran PaymentMethod @map("metode_pembayaran")
+  id               Int            @id @default(autoincrement())
+  storeId          String         @default("sate-mas-yudi") @map("store_id")
+  userId           Int            @map("user_id")
+  cateringOrderId  Int?           @unique @map("catering_order_id")
+  nomorInvoice     String         @unique @map("nomor_invoice")
+  tanggalTransaksi DateTime       @db.Date @map("tanggal_transaksi")
+  totalPemasukan   Int            @map("total_pemasukan")
+  metodePembayaran PaymentMethod  @map("metode_pembayaran")
   catatan          String?
-  createdAt        DateTime      @default(now()) @map("created_at")
-  updatedAt        DateTime      @updatedAt @map("updated_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
 
-  user             User          @relation(fields: [userId], references: [id])
+  user             User           @relation(fields: [userId], references: [id])
+  cateringOrder    CateringOrder? @relation(fields: [cateringOrderId], references: [id], onDelete: SetNull)
   items            SaleItem[]
 
   @@index([tanggalTransaksi])
@@ -201,7 +221,13 @@ model CustomerOrder {
   metodePembayaran PaymentMethod       @default(QRIS) @map("metode_pembayaran")
   statusPesanan    OrderStatus         @default(MENUNGGU_BAYAR) @map("status_pesanan")
   statusBayar      Boolean             @default(false) @map("status_bayar")
+  nomorMeja        String?             @map("nomor_meja")
+  waktuAmbil       String?             @map("waktu_ambil")
+  paymentProvider  String?             @map("payment_provider")
   qrisReference    String?             @map("qris_reference")
+  qrisPayload      String?             @db.Text @map("qris_payload")
+  paymentUrl       String?             @map("payment_url")
+  paymentExpiredAt DateTime?           @map("payment_expired_at")
   totalBayar       Int                 @map("total_bayar")
   catatan          String?
   saleId           Int?                @map("sale_id")
@@ -294,4 +320,86 @@ model WebsiteArticle {
 
   @@index([storeId, isPublished])
   @@map("website_articles")
+}
+
+model StoreSetting {
+  id                  Int      @id @default(autoincrement())
+  storeId             String   @unique @default("sate-mas-yudi") @map("store_id")
+  paymentProvider     String   @default("manual_qris") @map("payment_provider")
+  paymentEnvironment  String   @default("sandbox") @map("payment_environment")
+  midtransMerchantId  String?  @map("midtrans_merchant_id")
+  midtransClientKey   String?  @map("midtrans_client_key")
+  midtransServerKey   String?  @map("midtrans_server_key")
+  xenditPublicKey     String?  @map("xendit_public_key")
+  xenditSecretKey     String?  @map("xendit_secret_key")
+  xenditCallbackToken String?  @map("xendit_callback_token")
+  webhookSecret       String?  @map("webhook_secret")
+  isStoreOpen         Boolean  @default(true) @map("is_store_open")
+  enableSelfOrder     Boolean  @default(true) @map("enable_self_order")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@map("store_settings")
+}
+
+model CateringOrder {
+  id               Int                   @id @default(autoincrement())
+  storeId          String                @default("sate-mas-yudi") @map("store_id")
+  userId           Int                   @map("user_id")
+  kodePesanan      String                @unique @map("kode_pesanan")
+  namaPemesan      String                @map("nama_pemesan")
+  noWhatsapp       String?               @map("no_whatsapp")
+  namaAcara        String                @map("nama_acara")
+  tanggalAcara     DateTime              @db.Date @map("tanggal_acara")
+  waktuAcara       String?               @map("waktu_acara")
+  lokasiPengiriman String?               @db.Text @map("lokasi_pengiriman")
+  rincianPaket     String                @db.Text @map("rincian_paket")
+  jumlahPorsi      Int                   @default(1) @map("jumlah_porsi")
+  totalHarga       Int                   @map("total_harga")
+  uangMukaDp       Int                   @default(0) @map("uang_muka_dp")
+  statusBayar      CateringPaymentStatus @default(BELUM_DP) @map("status_bayar")
+  statusPesanan    CateringOrderStatus   @default(BARU) @map("status_pesanan")
+  catatan          String?               @db.Text
+  createdAt        DateTime              @default(now()) @map("created_at")
+  updatedAt        DateTime              @updatedAt @map("updated_at")
+
+  user             User                  @relation(fields: [userId], references: [id])
+  sale             Sale?
+
+  @@index([storeId, tanggalAcara])
+  @@map("catering_orders")
+}
+
+model PromoBanner {
+  id          Int       @id @default(autoincrement())
+  storeId     String    @default("sate-mas-yudi") @map("store_id")
+  badge       String
+  title       String
+  description String    @db.Text
+  isActive    Boolean   @default(true) @map("is_active")
+  sortOrder   Int       @default(0) @map("sort_order")
+  startsAt    DateTime? @map("starts_at")
+  endsAt      DateTime? @map("ends_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([storeId, isActive, sortOrder])
+  @@map("promo_banners")
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  storeId   String   @default("sate-mas-yudi") @map("store_id")
+  userId    Int?     @map("user_id")
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  summary   String   @db.Text
+  ipAddress String?  @map("ip_address")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([storeId, createdAt])
+  @@index([storeId, entity])
+  @@map("audit_logs")
 }

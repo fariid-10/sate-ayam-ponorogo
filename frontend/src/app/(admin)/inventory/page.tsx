@@ -43,6 +43,8 @@ function InventoryPageContent() {
   const [jenisMutasi, setJenisMutasi] = useState("produksi_dapur");
   const [jumlahMutasi, setJumlahMutasi] = useState("");
   const [keteranganMutasi, setKeteranganMutasi] = useState("");
+  const [recordExpense, setRecordExpense] = useState(false);
+  const [expenseNominal, setExpenseNominal] = useState("");
   const [submittingAdjust, setSubmittingAdjust] = useState(false);
 
   const headerActions = useMemo(
@@ -138,6 +140,8 @@ function InventoryPageContent() {
     setJenisMutasi(item.kategori === "tusukan" ? "produksi_dapur" : "masuk");
     setJumlahMutasi("");
     setKeteranganMutasi("");
+    setRecordExpense(false);
+    setExpenseNominal("");
   };
 
   const handleAdjustSubmit = async (e: React.FormEvent) => {
@@ -145,10 +149,21 @@ function InventoryPageContent() {
     if (!adjustItem || submittingAdjust) return;
     setSubmittingAdjust(true);
     try {
+      const qtyNum = Number(jumlahMutasi);
+      const parsedNominal = Number(expenseNominal);
+      const autoNominal = Math.round(qtyNum * adjustItem.harga_modal_per_satuan);
+
       const res = await reportService.adjustStock(adjustItem.id, {
         jenis_mutasi: jenisMutasi,
-        jumlah: Number(jumlahMutasi),
+        jumlah: qtyNum,
         keterangan: keteranganMutasi || undefined,
+        record_expense: jenisMutasi === "masuk" ? recordExpense : false,
+        expense_nominal:
+          jenisMutasi === "masuk" && recordExpense
+            ? parsedNominal > 0
+              ? parsedNominal
+              : autoNominal
+            : undefined,
       });
       setAdjustItem(null);
       showSuccess(res.message);
@@ -565,6 +580,66 @@ function InventoryPageContent() {
               className="block w-full rounded-lg border-neutral-300 text-sm"
             />
           </div>
+
+          {jenisMutasi === "masuk" && (
+            <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3.5 space-y-2.5">
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={recordExpense}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setRecordExpense(checked);
+                    if (checked && adjustItem && !expenseNominal && Number(jumlahMutasi) > 0) {
+                      setExpenseNominal(
+                        String(Math.round(Number(jumlahMutasi) * adjustItem.harga_modal_per_satuan))
+                      );
+                    }
+                  }}
+                  className="mt-0.5 rounded border-neutral-300"
+                />
+                <span className="text-xs leading-snug text-neutral-700">
+                  <strong className="text-neutral-950 block">
+                    Catat sekaligus sebagai Pengeluaran Bahan Baku
+                  </strong>
+                  Menghemat input ganda — otomatis masuk ke halaman Pengeluaran &amp; Laba Rugi.
+                </span>
+              </label>
+
+              {recordExpense && (
+                <div>
+                  <label
+                    htmlFor="adjust-expense-nominal"
+                    className="block text-xs font-medium text-neutral-700 mb-1"
+                  >
+                    Nominal Pengeluaran (Rp)
+                  </label>
+                  <input
+                    id="adjust-expense-nominal"
+                    type="number"
+                    min="0"
+                    value={expenseNominal}
+                    onChange={(e) => setExpenseNominal(e.target.value)}
+                    placeholder={
+                      adjustItem && Number(jumlahMutasi) > 0
+                        ? String(Math.round(Number(jumlahMutasi) * adjustItem.harga_modal_per_satuan))
+                        : "Otomatis: jumlah × modal satuan"
+                    }
+                    className="block w-full rounded-lg border-neutral-300 text-sm tabular-nums"
+                  />
+                  {adjustItem && Number(jumlahMutasi) > 0 && (
+                    <p className="mt-1 text-[11px] text-neutral-500 tabular-nums">
+                      Estimasi otomatis: Rp{" "}
+                      {formatRupiahNumber(
+                        Math.round(Number(jumlahMutasi) * adjustItem.harga_modal_per_satuan)
+                      )}{" "}
+                      (bisa diubah sesuai harga belanja aktual).
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="pt-2 flex items-center justify-end gap-2.5">
             <button

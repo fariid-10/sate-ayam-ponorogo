@@ -179,7 +179,7 @@ export default function ImageUploadField({
         <div
           className={`relative w-full overflow-hidden rounded-lg border border-neutral-200 bg-white flex items-center justify-center${
             imageFit === "contain"
-              ? " bg-[repeating-conic-gradient(#f5f5f5_0%_25%,#ffffff_0%_50%)] bg-[length:16px_16px]"
+              ? " admin-checkerboard bg-[repeating-conic-gradient(#f5f5f5_0%_25%,#ffffff_0%_50%)] bg-[length:16px_16px]"
               : ""
           }`}
           style={{ aspectRatio: String(aspectRatio) }}

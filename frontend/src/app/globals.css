@@ -56,6 +56,22 @@ section[id] {
   accent-color: #171717;
 }
 
+/* Print stylesheet for clean Admin Reports printing */
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}
+
 /* Native <dialog> modal scroll containment & styling */
 dialog:modal {
   overscroll-behavior: contain;

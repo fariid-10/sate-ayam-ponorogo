@@ -265,7 +265,7 @@ export default function ProductEditPage() {
             ))}
           </div>
 
-          <div className="rounded-lg bg-neutral-900 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="rounded-lg bg-neutral-950 border border-neutral-200 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-neutral-300">Estimasi HPP Komposisi per Unit:</span>
             <div className="flex items-center gap-4 tabular-nums">
               <span className="font-semibold text-white">Rp {formatRupiahNumber(estimatedHpp)}</span>

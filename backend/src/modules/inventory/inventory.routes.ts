@@ -1,8 +1,11 @@
 import { Router } from "express";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/database";
 import { authMiddleware } from "../../middlewares/authMiddleware";
 import { roleMiddleware } from "../../middlewares/roleMiddleware";
+import { asyncHandler } from "../../utils/asyncHandler";
+import { writeAuditLog } from "../../utils/auditLogger";
 import { formattedStock } from "../../utils/currency";
 
 const router = Router();
@@ -56,7 +59,7 @@ router.get("/logs", async (req, res) => {
 
   const invId = req.query.inventory_item_id ? Number(req.query.inventory_item_id) : undefined;
   const jenisMutasi = typeof req.query.jenis_mutasi === "string" && req.query.jenis_mutasi !== ""
-    ? (req.query.jenis_mutasi as "masuk" | "keluar_penjualan" | "produksi_dapur" | "rusak_basi")
+    ? (req.query.jenis_mutasi as "masuk" | "keluar_penjualan" | "produksi_dapur" | "rusak_basi" | "penyesuaian_opname")
     : undefined;
   const dari = typeof req.query.dari === "string" && req.query.dari !== "" ? req.query.dari : undefined;
   const sampai = typeof req.query.sampai === "string" && req.query.sampai !== "" ? req.query.sampai : undefined;
@@ -181,6 +184,148 @@ router.get("/", async (req, res) => {
     summary,
   });
 });
+
+// GET /api/v1/inventory/opname/history — Recent stock opname adjustments
+router.get(
+  "/opname/history",
+  asyncHandler(async (req, res) => {
+    const rawLogs = await prisma.stockLog.findMany({
+      where: {
+        jenisMutasi: "penyesuaian_opname",
+        inventoryItem: { storeId: req.storeId },
+      },
+      include: {
+        inventoryItem: true,
+        user: { select: { id: true, name: true } },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 30,
+    });
+
+    res.json({
+      logs: rawLogs.map((l) => ({
+        id: l.id,
+        inventory_item_id: l.inventoryItemId,
+        jenis_mutasi: l.jenisMutasi,
+        jumlah: Number(l.jumlah),
+        formatted_jumlah: l.inventoryItem
+          ? formattedStock(Math.abs(Number(l.jumlah)), l.inventoryItem.satuan)
+          : String(Math.abs(Number(l.jumlah))),
+        keterangan: l.keterangan,
+        created_at: l.createdAt,
+        inventory_item: l.inventoryItem ? serializeInventoryItem(l.inventoryItem) : null,
+        user: l.user ? { id: l.user.id, name: l.user.name } : null,
+      })),
+    });
+  })
+);
+
+const opnameSchema = z.object({
+  catatan: z.string().trim().max(255).optional(),
+  items: z
+    .array(
+      z.object({
+        inventory_item_id: z.coerce.number().int().positive("ID bahan tidak valid."),
+        stok_fisik: z.coerce.number().min(0, "Stok fisik tidak boleh negatif."),
+      })
+    )
+    .min(1, "Minimal 1 item bahan harus diisi."),
+});
+
+// POST /api/v1/inventory/opname — Batch stock opname with row-level lock
+router.post(
+  "/opname",
+  asyncHandler(async (req, res) => {
+    const parsed = opnameSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(422).json({
+        message: "Validasi stock opname gagal.",
+        errors: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    const fisikMap = new Map<number, number>();
+    for (const row of parsed.data.items) {
+      fisikMap.set(row.inventory_item_id, Math.round(row.stok_fisik * 1000) / 1000);
+    }
+
+    const invIds = Array.from(fisikMap.keys()).sort((a, b) => a - b);
+
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT id FROM inventory_items
+        WHERE id IN (${Prisma.join(invIds)}) AND store_id = ${req.storeId}
+        FOR UPDATE
+      `;
+
+      const dbItems = await tx.inventoryItem.findMany({
+        where: { id: { in: invIds }, storeId: req.storeId },
+      });
+
+      let adjustedCount = 0;
+      let unchangedCount = 0;
+      let totalVarianceValue = 0;
+      const details: string[] = [];
+
+      for (const item of dbItems) {
+        const stokSistem = Number(item.stokTersedia);
+        const stokFisik = fisikMap.get(item.id)!;
+        const diff = Math.round((stokFisik - stokSistem) * 1000) / 1000;
+
+        if (Math.abs(diff) < 0.001) {
+          unchangedCount += 1;
+          continue;
+        }
+
+        await tx.inventoryItem.update({
+          where: { id: item.id },
+          data: { stokTersedia: stokFisik },
+        });
+
+        const sign = diff > 0 ? "+" : "";
+        const noteText =
+          parsed.data.catatan && parsed.data.catatan !== ""
+            ? `${parsed.data.catatan} (${formattedStock(stokSistem, item.satuan)} → ${formattedStock(stokFisik, item.satuan)} ${item.satuan})`
+            : `Stock opname periodik (${formattedStock(stokSistem, item.satuan)} → ${formattedStock(stokFisik, item.satuan)} ${item.satuan})`;
+
+        await tx.stockLog.create({
+          data: {
+            inventoryItemId: item.id,
+            userId: req.user!.id,
+            jenisMutasi: "penyesuaian_opname",
+            jumlah: diff,
+            keterangan: noteText,
+          },
+        });
+
+        adjustedCount += 1;
+        totalVarianceValue += Math.round(diff * item.hargaModalPerSatuan);
+        details.push(`${item.kodeItem}: ${sign}${formattedStock(diff, item.satuan)} ${item.satuan}`);
+      }
+
+      return { adjustedCount, unchangedCount, totalVarianceValue, details };
+    });
+
+    if (result.adjustedCount > 0) {
+      await writeAuditLog(req, {
+        action: "STOCK_OPNAME",
+        entity: "inventory",
+        summary: `Stock opname menyesuaikan ${result.adjustedCount} item (${result.details.slice(0, 6).join(", ")}${result.details.length > 6 ? ", ..." : ""}). Estimasi selisih nilai: Rp ${result.totalVarianceValue.toLocaleString("id-ID")}.`,
+      });
+    }
+
+    res.json({
+      message:
+        result.adjustedCount > 0
+          ? `Stock opname selesai: ${result.adjustedCount} item disesuaikan, ${result.unchangedCount} item sesuai sistem.`
+          : `Tidak ada selisih ditemukan (${result.unchangedCount} item sesuai sistem).`,
+      adjustedCount: result.adjustedCount,
+      unchangedCount: result.unchangedCount,
+      totalVarianceValue: result.totalVarianceValue,
+    });
+  })
+);
 
 router.get("/:id", async (req, res) => {
   const id = Number(req.params.id);
@@ -315,9 +460,9 @@ router.put("/:id", async (req, res) => {
         data: {
           inventoryItemId: item.id,
           userId: req.user!.id,
-          jenisMutasi: diff > 0 ? "masuk" : "rusak_basi",
-          jumlah: Math.abs(diff),
-          keterangan: "Penyesuaian manual stok melalui halaman edit item",
+          jenisMutasi: "penyesuaian_opname",
+          jumlah: diff,
+          keterangan: `Penyesuaian manual stok (${formattedStock(oldStock, item.satuan)} → ${formattedStock(newStock, item.satuan)} ${item.satuan})`,
         },
       });
     }
@@ -337,6 +482,8 @@ router.post("/:id/adjust-stock", async (req, res) => {
     jenis_mutasi: z.enum(["masuk", "produksi_dapur", "rusak_basi"]),
     jumlah: z.coerce.number().gt(0, "Jumlah mutasi harus lebih dari 0."),
     keterangan: z.string().max(255).nullable().optional(),
+    record_expense: z.boolean().optional().default(false),
+    expense_nominal: z.coerce.number().int().min(0).optional(),
   });
 
   const parsed = schema.safeParse(req.body);
@@ -380,21 +527,48 @@ router.post("/:id/adjust-stock", async (req, res) => {
       ? "Restock / pembelian bahan masuk"
       : "Pencatatan stok rusak / basi";
 
-  await prisma.$transaction([
-    prisma.inventoryItem.update({
+  const finalNote = parsed.data.keterangan?.trim() || defaultNote;
+  const shouldRecordExpense =
+    parsed.data.jenis_mutasi === "masuk" && parsed.data.record_expense === true;
+  const computedExpenseNominal =
+    parsed.data.expense_nominal && parsed.data.expense_nominal > 0
+      ? parsed.data.expense_nominal
+      : Math.round(qty * target.hargaModalPerSatuan);
+
+  const txResult = await prisma.$transaction(async (tx) => {
+    await tx.inventoryItem.update({
       where: { id },
       data: { stokTersedia: newStock },
-    }),
-    prisma.stockLog.create({
+    });
+    await tx.stockLog.create({
       data: {
         inventoryItemId: id,
         userId: req.user!.id,
         jenisMutasi: parsed.data.jenis_mutasi,
         jumlah: qty,
-        keterangan: parsed.data.keterangan?.trim() || defaultNote,
+        keterangan: finalNote,
       },
-    }),
-  ]);
+    });
+
+    if (shouldRecordExpense && computedExpenseNominal > 0) {
+      const now = new Date();
+      const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      await tx.expense.create({
+        data: {
+          storeId: req.storeId,
+          userId: req.user!.id,
+          namaPengeluaran: `Restock ${target.namaItem}`,
+          kategori: "Bahan Baku",
+          nominal: computedExpenseNominal,
+          tanggalPengeluaran: new Date(`${todayYmd}T00:00:00.000Z`),
+          keterangan: `${finalNote} (${formattedStock(qty, target.satuan)} ${target.satuan})`,
+        },
+      });
+      return { expenseRecorded: true, expenseNominal: computedExpenseNominal };
+    }
+
+    return { expenseRecorded: false, expenseNominal: 0 };
+  });
 
   const label =
     parsed.data.jenis_mutasi === "produksi_dapur"
@@ -403,8 +577,12 @@ router.post("/:id/adjust-stock", async (req, res) => {
       ? "Stok masuk"
       : "Pengurangan rusak/basi";
 
+  const expenseMsg = txResult.expenseRecorded
+    ? ` & pengeluaran bahan baku Rp ${txResult.expenseNominal.toLocaleString("id-ID")} otomatis tercatat.`
+    : ".";
+
   res.json({
-    message: `${label} untuk ${target.namaItem} berhasil dicatat dan kartu stok diperbarui.`,
+    message: `${label} untuk ${target.namaItem} berhasil dicatat dan kartu stok diperbarui${expenseMsg}`,
   });
 });
 

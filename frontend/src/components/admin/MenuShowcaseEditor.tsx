@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { buildWhatsAppUrl } from "@/lib/cmsDefaults";
+import { orderService } from "@/services/orderService";
 import type {
   CateringPackageItem,
   MenuShowcaseCardItem,
@@ -148,11 +149,56 @@ export default function MenuShowcaseEditor({
   onChange,
   onError,
 }: MenuShowcaseEditorProps) {
-  const { requestDelete } = useAdminShell();
+  const { requestDelete, showSuccess } = useAdminShell();
   const [openMenuKeys, setOpenMenuKeys] = useState<string[]>([]);
+  const [syncingProducts, setSyncingProducts] = useState(false);
 
   const patch = (p: Partial<MenuShowcaseSectionContent>) => {
     onChange({ ...section, ...p });
+  };
+
+  const syncFromActiveProducts = async () => {
+    setSyncingProducts(true);
+    try {
+      const res = await orderService.getActiveProducts();
+      const existingTitles = new Set(
+        section.menus.map((m) => m.title.trim().toLowerCase())
+      );
+      const additions: MenuShowcaseCardItem[] = [];
+      for (const p of res.products) {
+        if (existingTitles.has(p.nama_produk.trim().toLowerCase())) continue;
+        additions.push({
+          id: `menu-prod-${p.id}`,
+          title: p.nama_produk,
+          badge: p.kategori,
+          category: "regular",
+          portionText: p.kategori,
+          tagline: `Rp ${p.harga_jual.toLocaleString("id-ID")}`,
+          description:
+            p.deskripsi?.trim() ||
+            `Menu aktif dari katalog kasir (${p.kategori}) — Rp ${p.harga_jual.toLocaleString("id-ID")}.`,
+          basePriceNote: `Harga kasir: Rp ${p.harga_jual.toLocaleString("id-ID")}`,
+          waText: `Halo Mas Yudi, saya mau pesan ${p.nama_produk}.`,
+          imageUrl: "",
+        });
+      }
+      if (additions.length === 0) {
+        showSuccess("Semua produk aktif sudah ada di Daftar Kartu Menu.");
+        return;
+      }
+      patch({ menus: [...section.menus, ...additions] });
+      setOpenMenuKeys((prev) => [
+        ...prev,
+        ...additions.map((a) => a.id).filter((id) => !prev.includes(id)),
+      ]);
+      showSuccess(
+        `${additions.length} menu aktif berhasil ditarik ke daftar. Klik Simpan Pengaturan Website untuk menerbitkan.`
+      );
+    } catch {
+      onError("Gagal mengambil daftar produk aktif dari server.");
+    } finally {
+      setSyncingProducts(false);
+    }
   };
 
   const getMenuKey = (menu: MenuShowcaseCardItem, idx: number) =>
@@ -519,8 +565,16 @@ export default function MenuShowcaseEditor({
             )}
             <button
               type="button"
+              disabled={syncingProducts}
+              onClick={syncFromActiveProducts}
+              className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 disabled:opacity-50 text-neutral-800 text-xs font-medium transition-colors cursor-pointer"
+            >
+              {syncingProducts ? "Menarik..." : "Tarik dari Menu Aktif"}
+            </button>
+            <button
+              type="button"
               onClick={addMenu}
-              className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-medium transition-colors"
+              className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-medium transition-colors cursor-pointer"
             >
               + Tambah Menu
             </button>
