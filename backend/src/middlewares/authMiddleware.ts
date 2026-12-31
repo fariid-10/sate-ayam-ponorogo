@@ -82,6 +82,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
       name: dbUser.name,
       email: dbUser.email,
       role: dbUser.role,
+      kodeAkun: dbUser.kodeAkun,
       storeId: dbUser.storeId,
     };
     req.storeId = dbUser.storeId;

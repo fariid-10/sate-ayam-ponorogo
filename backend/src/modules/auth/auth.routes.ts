@@ -19,6 +19,7 @@ import {
 } from "../../middlewares/rateLimiter";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { writeAuditLog } from "../../utils/auditLogger";
+import { formatAccountCode } from "../../utils/shiftCalc";
 
 const router = Router();
 
@@ -91,6 +92,7 @@ router.post("/login", asyncHandler(async (req, res) => {
     name: user.name,
     email: user.email,
     role: user.role,
+    kodeAkun: user.kodeAkun,
     storeId: user.storeId,
   };
 
@@ -206,12 +208,17 @@ router.post(
     }
 
     const hashedPassword = await bcrypt.hash(parsed.data.password, 12);
+    const sameRoleCount = await prisma.user.count({
+      where: { role: parsed.data.role },
+    });
+    const kodeAkun = formatAccountCode(parsed.data.role, sameRoleCount + 1);
     const created = await prisma.user.create({
       data: {
         name: parsed.data.name.trim(),
         email: normalizedEmail,
         password: hashedPassword,
         role: parsed.data.role,
+        kodeAkun,
         isActive: true,
         tokenVersion: 1,
         emailVerifiedAt: new Date(),
@@ -222,6 +229,7 @@ router.post(
         name: true,
         email: true,
         role: true,
+        kodeAkun: true,
         isActive: true,
         createdAt: true,
       },

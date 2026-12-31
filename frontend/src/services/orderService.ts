@@ -80,8 +80,20 @@ export const orderService = {
     apiFetch<{
       activeShift: CashierShift | null;
       history: CashierShift[];
-      recap: { cashToday: number; nonCashToday: number; totalTransactions: number };
+      defaultOpeningCash: number;
+      recap: {
+        cashToday: number;
+        nonCashToday: number;
+        totalTransactions: number;
+        pettyCashToday: number;
+      } | null;
     }>("/orders/shifts/current"),
+
+  updateShiftConfig: (default_opening_cash: number) =>
+    apiFetch<{ message: string; defaultOpeningCash: number }>("/orders/shifts/config", {
+      method: "PUT",
+      body: JSON.stringify({ default_opening_cash }),
+    }),
 
   openShift: (modal_awal: number, catatan_shift?: string) =>
     apiFetch<{ message: string; shift: CashierShift }>("/orders/shifts/open", {
@@ -89,10 +101,32 @@ export const orderService = {
       body: JSON.stringify({ modal_awal, catatan_shift }),
     }),
 
+  recordShiftExpense: (
+    shiftId: number,
+    payload: {
+      kategori: "Gas LPG" | "Es Batu" | "Plastik & Kemasan" | "Bahan Tambahan" | "Operasional Laci";
+      nominal: number;
+      keterangan: string;
+    }
+  ) =>
+    apiFetch<{ message: string }>(`/orders/shifts/${shiftId}/expenses`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
   closeShift: (id: number, kas_akhir_fisik: number, catatan_shift?: string) =>
     apiFetch<{ message: string; shift: CashierShift }>(`/orders/shifts/${id}/close`, {
       method: "POST",
       body: JSON.stringify({ kas_akhir_fisik, catatan_shift }),
+    }),
+
+  getShiftHistory: () =>
+    apiFetch<{ activeShiftId: number | null; sales: SaleRecord[] }>("/sales/shift-history"),
+
+  requestSaleVoid: (saleId: number, alasan: string) =>
+    apiFetch<{ message: string }>(`/sales/${saleId}/void-request`, {
+      method: "POST",
+      body: JSON.stringify({ alasan }),
     }),
 
   // Sales (Kasir & Admin)

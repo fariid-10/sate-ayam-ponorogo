@@ -8,6 +8,7 @@ import { createRateLimiter } from "../../middlewares/rateLimiter";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { writeAuditLog } from "../../utils/auditLogger";
 import { formatYmd, generateInvoiceNumber, generateQueueNumber } from "../../utils/invoiceGen";
+import { calculateShiftCashSummary } from "../../utils/shiftCalc";
 import { finalizeCustomerOrderToSale } from "../sales/saleCompletion.service";
 
 const router = Router();
@@ -44,28 +45,46 @@ async function enrichShiftWithSales<
     id: number;
     storeId: string;
     userId: number;
+    userKodeAkun?: string | null;
+    closedById?: number | null;
+    closedByKodeAkun?: string | null;
     waktuBuka: Date;
     waktuTutup: Date | null;
     modalAwal: number;
     kasAkhirFisik: number | null;
+    pettyCashTotal?: number;
     catatanShift: string | null;
-    user?: { id: number; name: string };
+    user?: { id: number; name: string; kodeAkun?: string | null };
+    closedBy?: { id: number; name: string; kodeAkun?: string | null } | null;
   }
 >(shift: T) {
   const windowEnd = shift.waktuTutup ?? new Date();
-  const sales = await prisma.sale.findMany({
-    where: {
-      storeId: shift.storeId,
-      createdAt: {
-        gte: shift.waktuBuka,
-        lte: windowEnd,
+  const [sales, pettyAgg] = await Promise.all([
+    prisma.sale.findMany({
+      where: {
+        storeId: shift.storeId,
+        isVoided: false,
+        OR: [
+          { shiftId: shift.id },
+          {
+            shiftId: null,
+            createdAt: {
+              gte: shift.waktuBuka,
+              lte: windowEnd,
+            },
+          },
+        ],
       },
-    },
-    select: {
-      metodePembayaran: true,
-      totalPemasukan: true,
-    },
-  });
+      select: {
+        metodePembayaran: true,
+        totalPemasukan: true,
+      },
+    }),
+    prisma.shiftExpense.aggregate({
+      where: { shiftId: shift.id },
+      _sum: { nominal: true },
+    }),
+  ]);
 
   const cashSales = sales
     .filter((s) => s.metodePembayaran === "Tunai")
@@ -73,19 +92,29 @@ async function enrichShiftWithSales<
   const nonCashSales = sales
     .filter((s) => s.metodePembayaran !== "Tunai")
     .reduce((acc, s) => acc + s.totalPemasukan, 0);
-  const totalSales = cashSales + nonCashSales;
-  const expectedCash = shift.modalAwal + cashSales;
-  const discrepancy =
-    shift.kasAkhirFisik !== null ? shift.kasAkhirFisik - expectedCash : null;
+  const pettyCashTotal = pettyAgg._sum.nominal ?? shift.pettyCashTotal ?? 0;
+
+  // SINGLE SOURCE OF TRUTH: kas_seharusnya = modal_awal + penjualan_tunai - kas_keluar
+  const summary = calculateShiftCashSummary({
+    modalAwal: shift.modalAwal,
+    cashSales,
+    nonCashSales,
+    pettyCashTotal,
+    kasAkhirFisik: shift.kasAkhirFisik,
+  });
 
   return {
     ...shift,
-    cashSales,
-    nonCashSales,
-    totalSales,
+    userKodeAkun: shift.userKodeAkun ?? shift.user?.kodeAkun ?? null,
+    closedByKodeAkun: shift.closedByKodeAkun ?? shift.closedBy?.kodeAkun ?? null,
+    cashSales: summary.cashSales,
+    nonCashSales: summary.nonCashSales,
+    totalSales: summary.totalSales,
+    pettyCashTotal: summary.pettyCashTotal,
     txCount: sales.length,
-    expectedCash,
-    discrepancy,
+    expectedCash: summary.expectedCash,
+    variance: summary.variance,
+    discrepancy: summary.discrepancy,
   };
 }
 
@@ -591,44 +620,132 @@ router.patch("/:id/status", authMiddleware, asyncHandler(async (req, res) => {
   });
 }));
 
-// Cashier Shift Management (POS & Admin)
+async function getDefaultOpeningCash(storeId: string): Promise<number> {
+  const content = await prisma.landingContent.findUnique({
+    where: { storeId },
+    select: { defaultOpeningCash: true },
+  });
+  return content?.defaultOpeningCash ?? 200000;
+}
+
+function stripBlindShiftFields<T extends Record<string, unknown>>(shift: T, isAdmin: boolean): Partial<T> {
+  if (isAdmin) return shift;
+  const copy = { ...shift };
+  delete copy.expectedCash;
+  delete copy.variance;
+  delete copy.discrepancy;
+  delete copy.cashSales;
+  delete copy.nonCashSales;
+  delete copy.totalSales;
+  delete copy.txCount;
+  delete copy.selisih;
+  return copy;
+}
+
+// Cashier Shift Management (POS & Admin — Anti-Fraud & Blind Closing)
 router.get("/shifts/current", authMiddleware, asyncHandler(async (req, res) => {
+  const isAdmin = req.user?.role === "admin";
+  const defaultOpeningCash = await getDefaultOpeningCash(req.storeId);
+
   const activeShiftRaw = await prisma.cashierShift.findFirst({
     where: { storeId: req.storeId, waktuTutup: null },
-    include: { user: { select: { id: true, name: true } } },
+    include: {
+      user: { select: { id: true, name: true, kodeAkun: true } },
+      closedBy: { select: { id: true, name: true, kodeAkun: true } },
+      shiftExpenses: {
+        include: { user: { select: { id: true, name: true, kodeAkun: true } } },
+        orderBy: { createdAt: "desc" },
+      },
+    },
     orderBy: { waktuBuka: "desc" },
   });
 
   const historyRaw = await prisma.cashierShift.findMany({
     where: { storeId: req.storeId },
-    include: { user: { select: { id: true, name: true } } },
+    include: {
+      user: { select: { id: true, name: true, kodeAkun: true } },
+      closedBy: { select: { id: true, name: true, kodeAkun: true } },
+      shiftExpenses: {
+        include: { user: { select: { id: true, name: true, kodeAkun: true } } },
+        orderBy: { createdAt: "desc" },
+      },
+    },
     orderBy: { waktuBuka: "desc" },
-    take: 10,
+    take: 15,
   });
 
-  const [activeShift, history] = await Promise.all([
+  const [activeEnriched, historyEnriched] = await Promise.all([
     activeShiftRaw ? enrichShiftWithSales(activeShiftRaw) : Promise.resolve(null),
     Promise.all(historyRaw.map((s) => enrichShiftWithSales(s))),
   ]);
 
-  const recap = activeShift
-    ? {
-        cashToday: activeShift.cashSales,
-        nonCashToday: activeShift.nonCashSales,
-        totalTransactions: activeShift.txCount,
-      }
-    : {
-        cashToday: 0,
-        nonCashToday: 0,
-        totalTransactions: 0,
-      };
+  let recap: {
+    cashToday: number;
+    nonCashToday: number;
+    totalTransactions: number;
+    pettyCashToday: number;
+  } | null = null;
+
+  if (isAdmin) {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayPetty = await prisma.shiftExpense.aggregate({
+      where: { storeId: req.storeId, createdAt: { gte: todayStart } },
+      _sum: { nominal: true },
+    });
+    recap = activeEnriched
+      ? {
+          cashToday: activeEnriched.cashSales,
+          nonCashToday: activeEnriched.nonCashSales,
+          totalTransactions: activeEnriched.txCount,
+          pettyCashToday: todayPetty._sum.nominal ?? 0,
+        }
+      : {
+          cashToday: 0,
+          nonCashToday: 0,
+          totalTransactions: 0,
+          pettyCashToday: todayPetty._sum.nominal ?? 0,
+        };
+  }
 
   res.json({
-    activeShift,
-    history,
+    activeShift: activeEnriched ? stripBlindShiftFields(activeEnriched, isAdmin) : null,
+    history: historyEnriched.map((h) => stripBlindShiftFields(h, isAdmin)),
+    defaultOpeningCash,
     recap,
   });
 }));
+
+router.put(
+  "/shifts/config",
+  authMiddleware,
+  roleMiddleware(["admin"]),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      default_opening_cash: z.coerce.number().int().min(0, "Modal awal minimal Rp 0."),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(422).json({ message: "Nominal modal awal default tidak valid." });
+      return;
+    }
+
+    const updated = await prisma.landingContent.updateMany({
+      where: { storeId: req.storeId },
+      data: { defaultOpeningCash: parsed.data.default_opening_cash },
+    });
+
+    if (updated.count === 0) {
+      res.status(404).json({ message: "Konfigurasi toko tidak ditemukan." });
+      return;
+    }
+
+    res.json({
+      message: "Standar modal kas awal berhasil diperbarui.",
+      defaultOpeningCash: parsed.data.default_opening_cash,
+    });
+  })
+);
 
 // Admin Shift History with Date Range & Cash Reconciliation
 router.get(
@@ -642,7 +759,14 @@ router.get(
     const [activeShiftRaw, historyRaw] = await Promise.all([
       prisma.cashierShift.findFirst({
         where: { storeId: req.storeId, waktuTutup: null },
-        include: { user: { select: { id: true, name: true } } },
+        include: {
+          user: { select: { id: true, name: true, kodeAkun: true } },
+          closedBy: { select: { id: true, name: true, kodeAkun: true } },
+          shiftExpenses: {
+            include: { user: { select: { id: true, name: true, kodeAkun: true } } },
+            orderBy: { createdAt: "desc" },
+          },
+        },
         orderBy: { waktuBuka: "desc" },
       }),
       prisma.cashierShift.findMany({
@@ -657,7 +781,14 @@ router.get(
               }
             : {}),
         },
-        include: { user: { select: { id: true, name: true } } },
+        include: {
+          user: { select: { id: true, name: true, kodeAkun: true } },
+          closedBy: { select: { id: true, name: true, kodeAkun: true } },
+          shiftExpenses: {
+            include: { user: { select: { id: true, name: true, kodeAkun: true } } },
+            orderBy: { createdAt: "desc" },
+          },
+        },
         orderBy: { waktuBuka: "desc" },
         take: 30,
       }),
@@ -673,8 +804,17 @@ router.get(
 );
 
 router.post("/shifts/open", authMiddleware, asyncHandler(async (req, res) => {
-  const modalAwal = Math.max(0, Number(req.body?.modal_awal || 0));
-  const catatanShift = typeof req.body?.catatan_shift === "string" ? req.body.catatan_shift.slice(0, 255) : null;
+  const isAdmin = req.user?.role === "admin";
+  const defaultOpeningCash = await getDefaultOpeningCash(req.storeId);
+  const catatanShift =
+    typeof req.body?.catatan_shift === "string" && req.body.catatan_shift.trim() !== ""
+      ? req.body.catatan_shift.trim().slice(0, 255)
+      : null;
+
+  // Anti-Fraud: Kasir cannot override opening cash; locked to admin default
+  const modalAwal = isAdmin
+    ? Math.max(0, Math.round(Number(req.body?.modal_awal ?? defaultOpeningCash)))
+    : defaultOpeningCash;
 
   const existing = await prisma.cashierShift.findFirst({
     where: { storeId: req.storeId, waktuTutup: null },
@@ -688,18 +828,92 @@ router.post("/shifts/open", authMiddleware, asyncHandler(async (req, res) => {
     data: {
       storeId: req.storeId,
       userId: req.user!.id,
+      userKodeAkun: req.user!.kodeAkun ?? null,
       modalAwal,
       catatanShift,
     },
+    include: { user: { select: { id: true, name: true, kodeAkun: true } } },
   });
 
-  res.status(201).json({ message: "Shift kasir berhasil dibuka.", shift });
+  res.status(201).json({
+    message: "Shift kasir berhasil dibuka.",
+    shift: stripBlindShiftFields(shift, isAdmin),
+  });
+}));
+
+router.post("/shifts/:id/expenses", authMiddleware, asyncHandler(async (req, res) => {
+  const shiftId = Number(req.params.id);
+  const schema = z.object({
+    kategori: z.enum(["Gas LPG", "Es Batu", "Plastik & Kemasan", "Bahan Tambahan", "Operasional Laci"]),
+    nominal: z.coerce.number().int().positive("Nominal pengeluaran harus lebih dari 0."),
+    keterangan: z.string().trim().min(3, "Keterangan pengeluaran wajib diisi minimal 3 karakter.").max(255),
+  });
+
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({
+      message: "Data pengeluaran laci belum valid.",
+      errors: parsed.error.flatten().fieldErrors,
+    });
+    return;
+  }
+
+  const shift = await prisma.cashierShift.findFirst({
+    where: { id: shiftId, storeId: req.storeId, waktuTutup: null },
+  });
+
+  if (!shift) {
+    res.status(404).json({ message: "Shift aktif tidak ditemukan atau sudah ditutup." });
+    return;
+  }
+
+  if (req.user?.role !== "admin" && shift.userId !== req.user?.id) {
+    res.status(403).json({
+      message: "Akses ditolak: Anda hanya dapat mencatat pengeluaran laci pada shift milik Anda sendiri.",
+    });
+    return;
+  }
+
+  const expense = await prisma.$transaction(async (tx) => {
+    const created = await tx.shiftExpense.create({
+      data: {
+        storeId: req.storeId,
+        shiftId: shift.id,
+        userId: req.user!.id,
+        userKodeAkun: req.user!.kodeAkun ?? null,
+        kategori: parsed.data.kategori,
+        nominal: parsed.data.nominal,
+        keterangan: parsed.data.keterangan,
+      },
+      include: { user: { select: { id: true, name: true, kodeAkun: true } } },
+    });
+
+    await tx.cashierShift.update({
+      where: { id: shift.id },
+      data: { pettyCashTotal: { increment: parsed.data.nominal } },
+    });
+
+    return created;
+  });
+
+  res.status(201).json({
+    message: "Pengeluaran kas laci berhasil dicatat ke audit log.",
+    expense,
+  });
 }));
 
 router.post("/shifts/:id/close", authMiddleware, asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
-  const kasAkhirFisik = Math.max(0, Number(req.body?.kas_akhir_fisik || 0));
-  const catatanShift = typeof req.body?.catatan_shift === "string" ? req.body.catatan_shift.slice(0, 255) : null;
+  const isAdmin = req.user?.role === "admin";
+  const schema = z.object({
+    kas_akhir_fisik: z.coerce.number().int().min(0, "Setoran uang fisik tidak boleh negatif."),
+    catatan_shift: z.string().max(255).optional().nullable(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ message: "Input setoran uang fisik laci tidak valid." });
+    return;
+  }
 
   const target = await prisma.cashierShift.findFirst({
     where: { id, storeId: req.storeId },
@@ -713,16 +927,68 @@ router.post("/shifts/:id/close", authMiddleware, asyncHandler(async (req, res) =
     return;
   }
 
-  const shift = await prisma.cashierShift.update({
-    where: { id },
-    data: {
-      waktuTutup: new Date(),
-      kasAkhirFisik,
-      ...(catatanShift ? { catatanShift } : {}),
-    },
+  if (!isAdmin && target.userId !== req.user?.id) {
+    res.status(403).json({
+      message: "Akses ditolak: Anda hanya dapat menutup shift milik akun Anda sendiri.",
+    });
+    return;
+  }
+
+  const closedShift = await prisma.$transaction(async (tx) => {
+    const [cashSalesAgg, pettyAgg] = await Promise.all([
+      tx.sale.aggregate({
+        where: {
+          storeId: req.storeId,
+          metodePembayaran: "Tunai",
+          isVoided: false,
+          OR: [
+            { shiftId: target.id },
+            { shiftId: null, createdAt: { gte: target.waktuBuka } },
+          ],
+        },
+        _sum: { totalPemasukan: true },
+      }),
+      tx.shiftExpense.aggregate({
+        where: { shiftId: target.id },
+        _sum: { nominal: true },
+      }),
+    ]);
+
+    const summary = calculateShiftCashSummary({
+      modalAwal: target.modalAwal,
+      cashSales: cashSalesAgg._sum.totalPemasukan ?? 0,
+      nonCashSales: 0,
+      pettyCashTotal: pettyAgg._sum.nominal ?? 0,
+      kasAkhirFisik: parsed.data.kas_akhir_fisik,
+    });
+
+    return tx.cashierShift.update({
+      where: { id },
+      data: {
+        waktuTutup: new Date(),
+        closedById: req.user!.id,
+        closedByKodeAkun: req.user!.kodeAkun ?? null,
+        kasAkhirFisik: parsed.data.kas_akhir_fisik,
+        expectedCash: summary.expectedCash,
+        variance: summary.variance,
+        pettyCashTotal: summary.pettyCashTotal,
+        ...(parsed.data.catatan_shift?.trim()
+          ? { catatanShift: parsed.data.catatan_shift.trim() }
+          : {}),
+      },
+      include: {
+        user: { select: { id: true, name: true, kodeAkun: true } },
+        closedBy: { select: { id: true, name: true, kodeAkun: true } },
+      },
+    });
   });
 
-  res.json({ message: "Shift kasir berhasil ditutup.", shift });
+  res.json({
+    message: isAdmin
+      ? "Shift kasir berhasil ditutup dan rekonsiliasi selisih kas telah dihitung."
+      : "Shift berhasil ditutup (Blind Closing). Laporan setoran fisik Anda telah dikirim ke Admin.",
+    shift: stripBlindShiftFields(closedShift, isAdmin),
+  });
 }));
 
 export default router;

@@ -11,10 +11,13 @@ export interface ThermalReceiptData {
   metode: string;
   pelanggan?: string;
   infoLokasi?: string;
+  tipePesanan?: string;
+  namaPelanggan?: string | null;
   catatan?: string;
   items: Array<{ nama: string; qty: number; harga: number; subtotal: number }>;
   total: number;
   dibayar?: number;
+  isReprint?: boolean;
 }
 
 function escapeHtml(value: unknown): string {
@@ -27,7 +30,9 @@ function escapeHtml(value: unknown): string {
 }
 
 function buildThermalHtml(receipt: ThermalReceiptData, widthMm: 58 | 80): string {
-  const title = receipt.judulStruk || "STRUK PENJUALAN";
+  const title = receipt.isReprint
+    ? `${receipt.judulStruk || "STRUK PENJUALAN"} (COPY / CETAK ULANG)`
+    : receipt.judulStruk || "STRUK PENJUALAN";
   const kembalian =
     receipt.dibayar && receipt.dibayar > receipt.total ? receipt.dibayar - receipt.total : 0;
 

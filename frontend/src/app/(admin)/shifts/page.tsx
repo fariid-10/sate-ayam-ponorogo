@@ -74,6 +74,9 @@ export default function AdminShiftsPage() {
                   Shift Aktif
                 </span>
                 <span className="text-sm font-semibold text-neutral-950">
+                  {activeShift.userKodeAkun || activeShift.user?.kodeAkun
+                    ? `${activeShift.userKodeAkun || activeShift.user?.kodeAkun} · `
+                    : ""}
                   {activeShift.user?.name || "Kasir"}
                 </span>
                 <span className="text-xs text-neutral-500 tabular-nums">
@@ -85,7 +88,7 @@ export default function AdminShiftsPage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-neutral-100">
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 pt-2 border-t border-neutral-100">
               <div>
                 <div className="text-xs text-neutral-500">Modal Awal</div>
                 <div className="mt-1 text-lg font-semibold text-neutral-950 tabular-nums">
@@ -105,7 +108,13 @@ export default function AdminShiftsPage() {
                 </div>
               </div>
               <div>
-                <div className="text-xs text-neutral-500">Estimasi Kas di Laci</div>
+                <div className="text-xs text-neutral-500">Kas Keluar</div>
+                <div className="mt-1 text-lg font-semibold text-amber-700 tabular-nums">
+                  Rp {formatRupiahNumber(activeShift.pettyCashTotal ?? 0)}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-neutral-500">Kas Seharusnya</div>
                 <div className="mt-1 text-lg font-semibold text-emerald-700 tabular-nums">
                   Rp {formatRupiahNumber(activeShift.expectedCash ?? activeShift.modalAwal)}
                 </div>
@@ -195,10 +204,13 @@ export default function AdminShiftsPage() {
                   Non-Tunai
                 </th>
                 <th scope="col" className="px-4 py-3 text-right border-b border-neutral-200">
+                  Kas Keluar
+                </th>
+                <th scope="col" className="px-4 py-3 text-right border-b border-neutral-200">
                   Kas Seharusnya
                 </th>
                 <th scope="col" className="px-4 py-3 text-right border-b border-neutral-200">
-                  Kas Fisik
+                  Setoran Fisik
                 </th>
                 <th scope="col" className="px-5 py-3 text-right border-b border-neutral-200">
                   Selisih
@@ -208,27 +220,41 @@ export default function AdminShiftsPage() {
             <tbody className="divide-y divide-neutral-100">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-10 text-center text-neutral-500">
+                  <td colSpan={8} className="px-5 py-10 text-center text-neutral-500">
                     Memuat riwayat shift kasir...
                   </td>
                 </tr>
               ) : history.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center text-neutral-500">
+                  <td colSpan={8} className="px-5 py-12 text-center text-neutral-500">
                     Belum ada riwayat shift kasir tercatat.
                   </td>
                 </tr>
               ) : (
                 history.map((s) => {
-                  const disc = s.discrepancy ?? null;
+                  const disc = s.discrepancy ?? s.variance ?? null;
+                  const openerCode = s.userKodeAkun || s.user?.kodeAkun;
+                  const closerCode = s.closedByKodeAkun || s.closedBy?.kodeAkun;
                   return (
                     <tr key={s.id} className="hover:bg-neutral-50/70">
                       <th scope="row" className="px-5 py-3.5">
-                        <div className="font-medium text-neutral-950">{s.user?.name || "Kasir"}</div>
+                        <div className="font-medium text-neutral-950">
+                          {openerCode ? `${openerCode} · ` : ""}
+                          {s.user?.name || "Kasir"}
+                        </div>
                         <div className="text-[11px] text-neutral-500 tabular-nums">
                           {formatDateTime(s.waktuBuka)}
                           {s.waktuTutup ? ` – ${formatDateTime(s.waktuTutup)}` : " (Aktif)"}
                         </div>
+                        {s.waktuTutup && (closerCode || s.closedBy?.name) && (
+                          <div className="text-[11px] text-neutral-500 mt-0.5">
+                            Ditutup: {closerCode ? `${closerCode} · ` : ""}
+                            {s.closedBy?.name || s.user?.name || "—"}
+                            {s.kasAkhirFisik !== null
+                              ? ` · Setor Rp ${formatRupiahNumber(s.kasAkhirFisik)}`
+                              : ""}
+                          </div>
+                        )}
                         {s.catatanShift && (
                           <div className="text-[11px] text-neutral-400 mt-0.5">
                             {s.catatanShift}
@@ -244,10 +270,13 @@ export default function AdminShiftsPage() {
                       <td data-label="Non-Tunai" className="px-4 py-3.5 text-right tabular-nums text-neutral-600">
                         Rp {formatRupiahNumber(s.nonCashSales ?? 0)}
                       </td>
+                      <td data-label="Kas Keluar" className="px-4 py-3.5 text-right tabular-nums text-amber-700">
+                        Rp {formatRupiahNumber(s.pettyCashTotal ?? 0)}
+                      </td>
                       <td data-label="Kas Seharusnya" className="px-4 py-3.5 text-right tabular-nums font-medium text-neutral-950">
                         Rp {formatRupiahNumber(s.expectedCash ?? s.modalAwal)}
                       </td>
-                      <td data-label="Kas Fisik" className="px-4 py-3.5 text-right tabular-nums text-neutral-900">
+                      <td data-label="Setoran Fisik" className="px-4 py-3.5 text-right tabular-nums text-neutral-900">
                         {s.kasAkhirFisik !== null
                           ? `Rp ${formatRupiahNumber(s.kasAkhirFisik)}`
                           : "-"}

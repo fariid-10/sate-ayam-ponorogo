@@ -8,17 +8,18 @@ import IncomingOrderAlert from "@/components/pos/IncomingOrderAlert";
 
 export default function PosLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { user, isAdmin, logout } = useAuth(true);
+  const { user, isAdmin, loading, logout } = useAuth(true);
 
   const tabs = [
     { label: "Terminal Kasir", href: "/terminal" },
     { label: "Antrean Pesanan", href: "/orders" },
-    { label: "Shift & Kas", href: "/shift" },
+    { label: "Riwayat Struk", href: "/history" },
+    { label: isAdmin ? "Shift & Kas" : "Shift Saya", href: "/shift" },
   ];
 
   return (
     <div className="admin-form-scope min-h-screen flex flex-col bg-[#F7F7F8] text-neutral-950">
-      <header className="h-14 bg-neutral-950 text-white px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 border-b border-neutral-800">
+      <header className="h-14 bg-neutral-950 text-white px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 border-b border-neutral-800 print:hidden">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -28,14 +29,14 @@ export default function PosLayout({ children }: { children: ReactNode }) {
             </span>
           </div>
 
-          <nav className="flex items-center gap-1">
+          <nav className="flex items-center gap-1 overflow-x-auto">
             {tabs.map((tab) => {
-              const active = pathname === tab.href;
+              const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
               return (
                 <Link
                   key={tab.href}
                   href={tab.href}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? "bg-white text-neutral-950"
                       : "text-neutral-300 hover:text-white hover:bg-neutral-800"
@@ -50,15 +51,19 @@ export default function PosLayout({ children }: { children: ReactNode }) {
 
         <div className="flex items-center gap-3">
           <IncomingOrderAlert />
-          {isAdmin && (
+          {!loading && isAdmin ? (
             <Link
               href="/dashboard"
-              className="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium border border-neutral-700"
+              className="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-medium border border-neutral-700 whitespace-nowrap"
             >
               Panel Admin
             </Link>
-          )}
-          <span className="text-xs text-neutral-400 hidden md:inline">{user?.name}</span>
+          ) : null}
+          <span className="text-xs text-neutral-400 hidden md:inline">
+            {user?.kodeAkun ? `${user.kodeAkun} · ` : ""}
+            {user?.name}
+            {user?.role ? ` (${user.role === "admin" ? "Admin" : "Kasir"})` : ""}
+          </span>
           <button
             type="button"
             onClick={logout}

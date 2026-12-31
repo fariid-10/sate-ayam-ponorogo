@@ -5,10 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import GuestAuthStage from "@/components/ui/GuestAuthStage";
 import { apiFetch, ApiError } from "@/services/apiClient";
+import { broadcastAuthSessionChange } from "@/hooks/useAuth";
 import type { AuthUser } from "@/types/tenant";
 
 export default function LoginPage() {
   const router = useRouter();
+  const [activeSessionUser, setActiveSessionUser] = useState<AuthUser | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
@@ -19,12 +22,31 @@ export default function LoginPage() {
   useEffect(() => {
     apiFetch<{ user: AuthUser }>("/auth/me")
       .then((res) => {
-        router.replace(res.user.role === "kasir" ? "/terminal" : "/dashboard");
+        setActiveSessionUser(res.user);
       })
       .catch(() => {
-        // Not logged in
+        setActiveSessionUser(null);
+      })
+      .finally(() => {
+        setCheckingSession(false);
       });
-  }, [router]);
+  }, []);
+
+  const handleLogoutActiveSession = async () => {
+    setSubmitting(true);
+    try {
+      await apiFetch("/auth/logout", { method: "POST" });
+    } catch {
+      // ignore
+    } finally {
+      if (typeof window !== "undefined") {
+        window.localStorage.removeItem("sate_auth_token");
+      }
+      broadcastAuthSessionChange("LOGOUT");
+      setActiveSessionUser(null);
+      setSubmitting(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,6 +67,7 @@ export default function LoginPage() {
         window.localStorage.removeItem("sate_auth_token");
       }
 
+      broadcastAuthSessionChange("LOGIN", res.user.id, res.user.role);
       router.replace(res.user.role === "kasir" ? "/terminal" : "/dashboard");
     } catch (err) {
       if (err instanceof ApiError) {
@@ -69,6 +92,42 @@ export default function LoginPage() {
           Akses pengelolaan website, stok bahan baku, penjualan, dan kasir POS.
         </p>
       </div>
+
+      {!checkingSession && activeSessionUser ? (
+        <div className="mb-5 p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-3">
+          <div className="text-xs font-semibold text-amber-900">
+            Sesi Aktif Terdeteksi di Browser Ini
+          </div>
+          <p className="text-xs text-amber-800 leading-relaxed">
+            Saat ini Anda sedang masuk sebagai{" "}
+            <strong>
+              {activeSessionUser.kodeAkun ? `${activeSessionUser.kodeAkun} · ` : ""}
+              {activeSessionUser.name}
+            </strong>{" "}
+            ({activeSessionUser.role === "admin" ? "Admin" : "Kasir"}). Satu browser hanya
+            mendukung satu sesi aktif agar role tidak bertabrakan antar tab.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                router.replace(activeSessionUser.role === "kasir" ? "/terminal" : "/dashboard")
+              }
+              className="flex-1 py-2 px-3 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold cursor-pointer"
+            >
+              Lanjutkan ({activeSessionUser.role === "kasir" ? "POS" : "Admin"})
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handleLogoutActiveSession}
+              className="flex-1 py-2 px-3 rounded-lg border border-red-300 bg-white hover:bg-red-50 text-red-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              Keluar &amp; Ganti Akun
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>

@@ -5,6 +5,7 @@ export interface AuthUser {
   name: string;
   email: string;
   role: UserRole;
+  kodeAkun?: string | null;
   storeId: string;
   isActive?: boolean;
 }

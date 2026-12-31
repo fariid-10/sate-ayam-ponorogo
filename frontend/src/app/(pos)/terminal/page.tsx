@@ -18,9 +18,13 @@ export default function PosTerminalPage() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("Semua");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [cart, setCart] = useState<Record<number, number>>({});
+  const [tipePesanan, setTipePesanan] = useState<"Dine-in" | "Takeaway">("Dine-in");
+  const [namaPelanggan, setNamaPelanggan] = useState("");
   const [metode, setMetode] = useState<PaymentMethod>("Tunai");
   const [cashGiven, setCashGiven] = useState("");
+  const [paymentVerified, setPaymentVerified] = useState(false);
   const [catatan, setCatatan] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -82,9 +86,16 @@ export default function PosTerminalPage() {
   }, []);
 
   const filteredProducts = useMemo(() => {
-    if (selectedCategory === "Semua") return products;
-    return products.filter((p) => p.kategori === selectedCategory);
-  }, [products, selectedCategory]);
+    const q = searchQuery.trim().toLowerCase();
+    return products.filter((p) => {
+      const matchCat = selectedCategory === "Semua" || p.kategori === selectedCategory;
+      const matchSearch =
+        !q ||
+        p.nama_produk.toLowerCase().includes(q) ||
+        p.kategori.toLowerCase().includes(q);
+      return matchCat && matchSearch;
+    });
+  }, [products, selectedCategory, searchQuery]);
 
   const cartLines = useMemo(() => {
     return products
@@ -98,7 +109,12 @@ export default function PosTerminalPage() {
 
   const grandTotal = cartLines.reduce((acc, l) => acc + l.subtotal, 0);
   const cashNumeric = Number(cashGiven || 0);
+  const cashShortage = metode === "Tunai" && grandTotal > 0 && cashNumeric < grandTotal;
   const changeAmount = cashNumeric > grandTotal ? cashNumeric - grandTotal : 0;
+  const canSubmit =
+    cartLines.length > 0 &&
+    !submitting &&
+    (metode === "Tunai" ? cashNumeric >= grandTotal && grandTotal > 0 : paymentVerified);
 
   const addItem = (p: Product) => {
     if (p.is_available === false) return;
@@ -120,15 +136,21 @@ export default function PosTerminalPage() {
     });
 
   const handleProcessSale = async () => {
-    if (cartLines.length === 0 || submitting) return;
+    if (!canSubmit) return;
     setErrorMsg(null);
     setSuccessMsg(null);
     setSubmitting(true);
     try {
+      const noteParts = [
+        tipePesanan === "Takeaway" ? "Takeaway" : "Dine-in",
+        namaPelanggan.trim() ? `Pemesan/Meja: ${namaPelanggan.trim()}` : "",
+        catatan.trim(),
+      ].filter(Boolean);
+
       const res = await orderService.createSale({
         tanggal_transaksi: todayIsoDate(),
         metode_pembayaran: metode,
-        catatan: catatan || undefined,
+        catatan: noteParts.join(" | ") || undefined,
         items: cartLines.map((l) => ({
           product_id: l.product.id,
           qty_terjual: l.qty,
@@ -141,7 +163,11 @@ export default function PosTerminalPage() {
         tanggal: new Date().toISOString(),
         kasir: user?.name || "Kasir",
         metode,
-        catatan: catatan || undefined,
+        pelanggan: namaPelanggan.trim() || undefined,
+        infoLokasi: tipePesanan === "Takeaway" ? "Bungkus (Takeaway)" : "Makan di Tempat (Dine-in)",
+        tipePesanan,
+        namaPelanggan: namaPelanggan.trim() || null,
+        catatan: catatan.trim() || undefined,
         items: cartLines.map((l) => ({
           nama: l.product.nama_produk,
           qty: l.qty,
@@ -149,12 +175,14 @@ export default function PosTerminalPage() {
           subtotal: l.subtotal,
         })),
         total: grandTotal,
-        dibayar: metode === "Tunai" ? Number(cashGiven || grandTotal) : undefined,
+        dibayar: metode === "Tunai" ? cashNumeric : undefined,
       });
 
       setCart({});
       setCashGiven("");
+      setNamaPelanggan("");
       setCatatan("");
+      setPaymentVerified(false);
       loadProducts();
     } catch (err) {
       if (err instanceof ApiError) setErrorMsg(err.allMessages().join(" "));
@@ -363,21 +391,45 @@ export default function PosTerminalPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Product Grid */}
           <div className="lg:col-span-8 space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              {["Semua", "Paket Sate", "Satuan", "Pelengkap"].map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                    selectedCategory === cat
-                      ? "bg-neutral-900 text-white"
-                      : "bg-white text-neutral-700 border border-neutral-200 hover:bg-neutral-50"
-                  }`}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {["Semua", "Paket Sate", "Satuan", "Pelengkap"].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                      selectedCategory === cat
+                        ? "bg-neutral-900 text-white"
+                        : "bg-white text-neutral-700 border border-neutral-200 hover:bg-neutral-50"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              <div className="relative w-full sm:w-64">
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari menu sate / pelengkap..."
+                  className="w-full rounded-xl border border-neutral-200 bg-white pl-9 pr-3 py-2 text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                />
+                <svg
+                  className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
                 >
-                  {cat}
-                </button>
-              ))}
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"
+                  />
+                </svg>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
@@ -500,12 +552,54 @@ export default function PosTerminalPage() {
               </div>
             )}
 
+            <div className="space-y-2 pt-1">
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setTipePesanan("Dine-in")}
+                  className={`py-2 px-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                    tipePesanan === "Dine-in"
+                      ? "bg-neutral-900 border-neutral-900 text-white"
+                      : "bg-white border-neutral-300 text-neutral-700 hover:bg-neutral-50"
+                  }`}
+                >
+                  Makan di Tempat
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTipePesanan("Takeaway")}
+                  className={`py-2 px-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                    tipePesanan === "Takeaway"
+                      ? "bg-neutral-900 border-neutral-900 text-white"
+                      : "bg-white border-neutral-300 text-neutral-700 hover:bg-neutral-50"
+                  }`}
+                >
+                  Bungkus (Takeaway)
+                </button>
+              </div>
+              <input
+                type="text"
+                value={namaPelanggan}
+                onChange={(e) => setNamaPelanggan(e.target.value)}
+                placeholder={
+                  tipePesanan === "Dine-in"
+                    ? "Nomor Meja / Nama Pelanggan (opsional)"
+                    : "Nama Pemesan Takeaway (opsional)"
+                }
+                className="block w-full rounded-lg border border-neutral-300 px-3 py-2 text-xs focus:border-neutral-900 focus:ring-neutral-900"
+              />
+            </div>
+
             <div className="grid grid-cols-3 gap-1.5 pt-1">
               {(["Tunai", "QRIS", "Transfer"] as PaymentMethod[]).map((m) => (
                 <button
                   key={m}
                   type="button"
-                  onClick={() => setMetode(m)}
+                  onClick={() => {
+                    setMetode(m);
+                    setPaymentVerified(false);
+                    setErrorMsg(null);
+                  }}
                   className={`py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                     metode === m
                       ? "bg-neutral-900 border-neutral-900 text-white"
@@ -521,8 +615,8 @@ export default function PosTerminalPage() {
               type="text"
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
-              placeholder="Catatan meja / bungkus (opsional)"
-              className="block w-full rounded-lg border-neutral-300 text-xs focus:border-neutral-900 focus:ring-neutral-900"
+              placeholder="Catatan dapur (misal: sambal dipisah, tidak pedas)"
+              className="block w-full rounded-lg border border-neutral-300 px-3 py-2 text-xs focus:border-neutral-900 focus:ring-neutral-900"
             />
 
             {metode === "Tunai" && grandTotal > 0 && (
@@ -553,16 +647,49 @@ export default function PosTerminalPage() {
                     Rp {formatRupiahNumber(cashNumeric)}
                   </span>
                 </div>
-                {cashNumeric > 0 && (
-                  <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs">
-                    <span className="font-semibold text-emerald-800">Kembalian:</span>
-                    <span className="text-base font-extrabold text-emerald-700 tabular-nums">
-                      Rp {formatRupiahNumber(changeAmount)}
-                    </span>
-                  </div>
-                )}
+                <div
+                  className={`flex items-center justify-between px-3 py-2 rounded-lg border text-xs ${
+                    cashShortage
+                      ? "bg-red-50 border-red-200"
+                      : "bg-emerald-50 border-emerald-200"
+                  }`}
+                >
+                  <span
+                    className={`font-semibold ${
+                      cashShortage ? "text-red-800" : "text-emerald-800"
+                    }`}
+                  >
+                    {cashShortage ? "Uang Kurang:" : "Kembalian:"}
+                  </span>
+                  <span
+                    className={`text-base font-extrabold tabular-nums ${
+                      cashShortage ? "text-red-700" : "text-emerald-700"
+                    }`}
+                  >
+                    Rp{" "}
+                    {formatRupiahNumber(
+                      cashShortage ? grandTotal - cashNumeric : changeAmount
+                    )}
+                  </span>
+                </div>
                 <Numpad value={cashGiven} onChange={setCashGiven} totalAmount={grandTotal} />
               </div>
+            )}
+
+            {metode !== "Tunai" && grandTotal > 0 && (
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-neutral-50 border border-neutral-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={paymentVerified}
+                  onChange={(e) => setPaymentVerified(e.target.checked)}
+                  className="mt-0.5 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900"
+                />
+                <span className="text-xs text-neutral-700 leading-relaxed">
+                  Saya sudah memastikan dana <strong>{metode}</strong> sebesar{" "}
+                  <strong className="tabular-nums">Rp {formatRupiahNumber(grandTotal)}</strong>{" "}
+                  telah masuk sebelum mencetak struk.
+                </span>
+              </label>
             )}
 
             <div className="pt-3 border-t border-neutral-200 flex items-baseline justify-between">
@@ -574,9 +701,9 @@ export default function PosTerminalPage() {
 
             <button
               type="button"
-              disabled={cartLines.length === 0 || submitting}
+              disabled={!canSubmit}
               onClick={handleProcessSale}
-              className="w-full py-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:bg-neutral-300 text-white text-sm font-bold transition-colors cursor-pointer"
+              className="w-full py-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:bg-neutral-300 disabled:cursor-not-allowed text-white text-sm font-bold transition-colors cursor-pointer"
             >
               {submitting ? "Memproses & Memotong Stok..." : "Bayar & Cetak Struk"}
             </button>

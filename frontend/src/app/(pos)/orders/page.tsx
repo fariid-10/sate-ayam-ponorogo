@@ -35,12 +35,22 @@ function formatOrderLocationBadge(order: CustomerOrder): string {
   return `Dine-In${order.nomorMeja ? ` · Meja #${order.nomorMeja}` : ""}`;
 }
 
+function formatElapsed(createdAt: string, nowMs: number): { text: string; urgent: "normal" | "warn" | "late" } {
+  const diffSec = Math.max(0, Math.floor((nowMs - new Date(createdAt).getTime()) / 1000));
+  const mins = Math.floor(diffSec / 60);
+  const secs = diffSec % 60;
+  const text = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  const urgent = mins >= 20 ? "late" : mins >= 10 ? "warn" : "normal";
+  return { text, urgent };
+}
+
 export default function PosOrdersQueuePage() {
   const { user } = useAuth(false);
   const [activeTab, setActiveTab] = useState<"active" | "completed_today">("active");
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [completedToday, setCompletedToday] = useState<CustomerOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [busyId, setBusyId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [receipt, setReceipt] = useState<ThermalReceiptData | null>(null);
@@ -60,9 +70,16 @@ export default function PosOrdersQueuePage() {
 
   useEffect(() => {
     loadOrders();
+    const syncTimer = setInterval(loadOrders, 15000);
+    return () => clearInterval(syncTimer);
   }, [loadOrders]);
 
-  useRealtimePos(loadOrders);
+  useEffect(() => {
+    const tick = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, []);
+
+  const { connected } = useRealtimePos(loadOrders);
 
   const handleAdvance = async (order: CustomerOrder, nextStatus: OrderStatus) => {
     setFeedback(null);
@@ -132,7 +149,22 @@ export default function PosOrdersQueuePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold ${
+              connected
+                ? "bg-emerald-100 text-emerald-800"
+                : "bg-amber-100 text-amber-800"
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                connected ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
+              }`}
+            />
+            {connected ? "Auto-Sync Real-time" : "Sinkronisasi Berkala"}
+          </span>
+
           <div className="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 text-xs font-semibold">
             <button
               type="button"
@@ -262,6 +294,7 @@ export default function PosOrdersQueuePage() {
                   colOrders.map((order) => {
                     const hasStockWarning = Boolean(order.catatan?.includes("[PERINGATAN STOK"));
                     const isBusy = busyId === order.id;
+                    const elapsed = formatElapsed(order.createdAt, nowMs);
 
                     return (
                       <div
@@ -279,15 +312,28 @@ export default function PosOrdersQueuePage() {
                               {order.namaPelanggan}
                             </div>
                           </div>
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                              order.statusBayar
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            {order.statusBayar ? "LUNAS" : "BELUM BAYAR"}
-                          </span>
+                          <div className="flex flex-col items-end gap-1 shrink-0">
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                order.statusBayar
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              {order.statusBayar ? "LUNAS" : "BELUM BAYAR"}
+                            </span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
+                                elapsed.urgent === "late"
+                                  ? "bg-red-100 text-red-700"
+                                  : elapsed.urgent === "warn"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-slate-100 text-slate-700"
+                              }`}
+                            >
+                              Tunggu {elapsed.text}
+                            </span>
+                          </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">

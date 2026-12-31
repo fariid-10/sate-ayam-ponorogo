@@ -19,6 +19,12 @@ export interface SaleRecord {
   tanggal_transaksi: string;
   total_pemasukan: number;
   metode_pembayaran: PaymentMethod;
+  tipe_pesanan?: string;
+  nama_pelanggan?: string | null;
+  uang_diterima?: number | null;
+  kembalian?: number | null;
+  is_voided?: boolean;
+  void_status?: "PENDING" | "APPROVED" | "REJECTED" | null;
   catatan: string | null;
   created_at: string;
   user: { id: number; name: string } | null;
@@ -133,21 +139,38 @@ export interface CateringSettleResponse {
   };
 }
 
+export interface ShiftExpenseRecord {
+  id: number;
+  kategori: string;
+  nominal: number;
+  keterangan: string;
+  userKodeAkun?: string | null;
+  createdAt: string;
+  user?: { id: number; name: string; kodeAkun?: string | null };
+}
+
 export interface CashierShift {
   id: number;
   userId: number;
+  userKodeAkun?: string | null;
+  closedById?: number | null;
+  closedByKodeAkun?: string | null;
   waktuBuka: string;
   waktuTutup: string | null;
   modalAwal: number;
   kasAkhirFisik: number | null;
   catatanShift: string | null;
-  user?: { id: number; name: string };
+  user?: { id: number; name: string; kodeAkun?: string | null };
+  closedBy?: { id: number; name: string; kodeAkun?: string | null } | null;
   cashSales?: number;
   nonCashSales?: number;
   totalSales?: number;
   txCount?: number;
-  expectedCash?: number;
+  expectedCash?: number | null;
+  variance?: number | null;
+  pettyCashTotal?: number;
   discrepancy?: number | null;
+  shiftExpenses?: ShiftExpenseRecord[];
 }
 
 export interface ReportSummaryData {

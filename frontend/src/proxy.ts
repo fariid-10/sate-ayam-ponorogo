@@ -20,7 +20,7 @@ const ADMIN_PREFIXES = [
   "/audit-logs",
 ];
 
-const POS_PREFIXES = ["/terminal", "/orders", "/shift"];
+const POS_PREFIXES = ["/terminal", "/orders", "/shift", "/history"];
 
 const PROTECTED_PREFIXES = [...ADMIN_PREFIXES, ...POS_PREFIXES];
 
@@ -142,5 +142,6 @@ export const config = {
     "/terminal/:path*",
     "/orders/:path*",
     "/shift/:path*",
+    "/history/:path*",
   ],
 };
