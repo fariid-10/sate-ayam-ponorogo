@@ -41,7 +41,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         {children}
         <Script id="sate-intro-gate" strategy="beforeInteractive">
-          {`(function(){try{var seen=window.sessionStorage.getItem("sate_intro_seen_v2")==="1";var reduced=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);if(seen||reduced){document.documentElement.dataset.introSkip="1";return;}if(window.location.pathname==="/"){document.documentElement.dataset.introStage="playing";window.setTimeout(function(){if(!window.__sateIntroHydrated){document.documentElement.dataset.introSkip="1";delete document.documentElement.dataset.introStage;}},5000);}}catch(e){}})();`}
+          {`(function(){try{var seen=window.sessionStorage.getItem("sate_intro_seen_v2")==="1";var reduced=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);if(seen||reduced){document.documentElement.dataset.introSkip="1";return;}if(window.location.pathname==="/"){document.documentElement.dataset.introStage="playing";window.setTimeout(function(){if(!window.__sateIntroHydrated){document.documentElement.dataset.introSkip="1";delete document.documentElement.dataset.introStage;}},2500);}}catch(e){}})();`}
         </Script>
       </body>
     </html>

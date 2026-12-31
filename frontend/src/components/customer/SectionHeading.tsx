@@ -22,43 +22,45 @@ export default function SectionHeading({
   const centered = align === "center";
   const dark = tone === "dark";
 
-  const accentText = dark ? "text-amber-300/90" : "text-[#a8451a]";
-  const accentLine = dark ? "bg-amber-400/45" : "bg-[#a8451a]/35";
-  const headingColor = dark ? "text-[#fff9f0]" : "text-[#221006]";
-  const bodyColor = dark ? "text-amber-100/75" : "text-[#6b4a33]";
+  const accentText = dark ? "text-[#F2C879]" : "text-[#8B3E13]";
+  const accentLine = dark ? "bg-[#F2C879]/45" : "bg-[#8B3E13]/35";
+  const headingColor = dark ? "text-[#FFF9F0]" : "text-[#1C0D05]";
+  const bodyColor = dark ? "text-[#E6CFB0]" : "text-[#5C4232]";
 
   return (
     <div
       className={`${centered ? "mx-auto max-w-2xl text-center" : "max-w-2xl"} ${className}`}
     >
       <div
-        className={`flex items-center gap-3.5 ${centered ? "justify-center" : ""}`}
+        className={`flex items-center gap-3 ${centered ? "justify-center" : ""}`}
       >
         {index && (
           <span
-            className={`font-display text-sm font-bold tabular-nums ${accentText}`}
+            className={`font-display text-xs sm:text-sm font-bold tabular-nums ${accentText}`}
           >
             {index}
           </span>
         )}
-        <span className={`h-px w-8 ${accentLine}`} />
+        <span className={`h-px w-7 ${accentLine}`} aria-hidden="true" />
         <span
-          className={`text-[10px] font-semibold uppercase tracking-[0.26em] sm:text-[11px] ${accentText}`}
+          className={`text-[11px] font-semibold uppercase tracking-[0.16em] ${accentText}`}
         >
           {badge}
         </span>
-        {centered && <span className={`h-px w-8 ${accentLine}`} />}
+        {centered && (
+          <span className={`h-px w-7 ${accentLine}`} aria-hidden="true" />
+        )}
       </div>
 
       <h2
-        className={`mt-4 sm:mt-5 font-display text-[1.75rem] font-bold leading-[1.12] tracking-tight sm:text-4xl sm:leading-[1.08] lg:text-[2.85rem] ${headingColor}`}
+        className={`mt-3.5 sm:mt-4 font-display text-[clamp(1.55rem,4.5vw,2.7rem)] font-bold leading-[1.12] tracking-tight ${headingColor}`}
       >
         {heading}
       </h2>
 
       {subheading && (
         <p
-          className={`mt-4 text-sm leading-relaxed sm:text-[15px] ${bodyColor}`}
+          className={`mt-3 text-sm leading-relaxed sm:text-[15px] ${bodyColor}`}
         >
           {subheading}
         </p>

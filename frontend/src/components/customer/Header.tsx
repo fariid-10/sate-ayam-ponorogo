@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { DEFAULT_CMS_DATA, buildWhatsAppUrl } from "@/lib/cmsDefaults";
+import { subscribeScrollProgress } from "@/lib/scrollEngine";
+import { KineticTextSwap } from "@/components/customer/KineticTextSwap";
 import type { LandingCmsContent } from "@/types/tenant";
 
 interface HeaderProps {
@@ -12,7 +14,21 @@ interface HeaderProps {
   hasArticles?: boolean;
 }
 
-type SectionKey = "hero" | "about" | "menu" | "artikel" | "lokasi";
+type SectionKey = "hero" | "keunggulan" | "about" | "menu" | "artikel" | "lokasi";
+type NavStage = "top" | "capsule" | "compact";
+
+interface NavItem {
+  key: SectionKey;
+  index: string;
+  label: string;
+  href: string;
+}
+
+const DESKTOP_COMPACT_W = 168;
+const MOBILE_COMPACT_W = 150;
+const DESKTOP_CAP_R = 27;
+const MOBILE_CAP_R = 26;
+const HOVER_CLOSE_DELAY_MS = 240;
 
 export default function Header({
   content = DEFAULT_CMS_DATA,
@@ -21,27 +37,150 @@ export default function Header({
   const pathname = usePathname();
   const isHome = pathname === "/";
 
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [showProgress, setShowProgress] = useState(false);
+  const [navStage, setNavStage] = useState<NavStage>(() =>
+    isHome ? "top" : "capsule"
+  );
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [activeSection, setActiveSection] = useState<SectionKey>("hero");
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const headerRef = useRef<HTMLElement | null>(null);
-  const progressBarRef = useRef<HTMLDivElement | null>(null);
-  const mobileProgressBarRef = useRef<HTMLDivElement | null>(null);
-  const scrolledRef = useRef(false);
-  const showProgressRef = useRef(false);
-  const showBackToTopRef = useRef(false);
+  const [isHoverExpanded, setIsHoverExpanded] = useState(false);
+  const [isPinnedExpanded, setIsPinnedExpanded] = useState(false);
+  const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
+
+  const shellFrameRef = useRef<HTMLDivElement | null>(null);
+  const wideControlsRef = useRef<HTMLDivElement | null>(null);
+  const badgeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const badgeRingRef = useRef<SVGRectElement | null>(null);
+  const capsuleProgressRef = useRef<HTMLDivElement | null>(null);
+  const mobileTopTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeSheetBtnRef = useRef<HTMLButtonElement | null>(null);
+  const mobileSheetOverlayRef = useRef<HTMLDivElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
+  const hoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const stageRef = useRef<NavStage>(isHome ? "top" : "capsule");
+  const backToTopRef = useRef(false);
+  const activeSectionRef = useRef<SectionKey>("hero");
+  const sectionOffsetsRef = useRef<Array<{ key: SectionKey; top: number }>>([]);
+  const lastProgressRef = useRef(0);
 
   const waUrl = buildWhatsAppUrl(
     content.whatsappNo,
     content.whatsappDefaultMessage
   );
+
   const locations = content.locationsSection?.locations || [];
   const mobileHoursText =
     locations.length > 0
-      ? locations.map((loc) => loc.time).filter(Boolean).join(" / ")
+      ? locations
+          .map((loc) => loc.time)
+          .filter(Boolean)
+          .join(" / ")
       : `${content.footerHoursMorningTime} / ${content.footerHoursEveningTime}`;
+
+  const navLinks: NavItem[] = useMemo(() => {
+    const items: Array<{ key: SectionKey; label: string; href: string }> = [
+      { key: "hero", label: "Beranda", href: "/#hero" },
+      { key: "keunggulan", label: "Keunggulan", href: "/#keunggulan" },
+      { key: "about", label: "Cerita", href: "/#about" },
+      { key: "menu", label: "Menu", href: "/#menu" },
+      ...(hasArticles
+        ? [{ key: "artikel" as const, label: "Artikel", href: "/#artikel" }]
+        : []),
+      { key: "lokasi", label: "Lokasi", href: "/#lokasi" },
+    ];
+    return items.map((item, idx) => ({
+      ...item,
+      index: String(idx).padStart(2, "0"),
+    }));
+  }, [hasArticles]);
+
+  const effectiveActive: SectionKey | "" =
+    pathname.startsWith("/artikel") && hasArticles
+      ? "artikel"
+      : isHome
+        ? activeSection
+        : "";
+
+  const activeNavItem =
+    navLinks.find((item) => item.key === effectiveActive) ?? navLinks[0];
+
+  const isExpandedFromCompact = isHoverExpanded || isPinnedExpanded;
+  const isCompactCollapsed = navStage === "compact" && !isExpandedFromCompact;
+  const isCapsuleVisual =
+    navStage === "capsule" || (navStage === "compact" && isExpandedFromCompact);
+
+  const clearHoverCloseTimer = useCallback(() => {
+    if (hoverCloseTimerRef.current) {
+      clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const closeAllMenus = useCallback(() => {
+    clearHoverCloseTimer();
+    setIsHoverExpanded(false);
+    setIsPinnedExpanded(false);
+    setIsMobileSheetOpen(false);
+  }, [clearHoverCloseTimer]);
+
+  const collapseCompact = useCallback(() => {
+    clearHoverCloseTimer();
+    setIsHoverExpanded(false);
+    setIsPinnedExpanded(false);
+  }, [clearHoverCloseTimer]);
+
+  const handleHoverEnter = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (typeof window === "undefined") return;
+      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+        return;
+      }
+      if (stageRef.current !== "compact") return;
+      clearHoverCloseTimer();
+      setIsHoverExpanded(true);
+    },
+    [clearHoverCloseTimer]
+  );
+
+  const handleShellPointerEnter = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      clearHoverCloseTimer();
+    },
+    [clearHoverCloseTimer]
+  );
+
+  const handleShellPointerLeave = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      if (stageRef.current !== "compact" || isPinnedExpanded) return;
+      clearHoverCloseTimer();
+      hoverCloseTimerRef.current = setTimeout(() => {
+        hoverCloseTimerRef.current = null;
+        setIsHoverExpanded(false);
+      }, HOVER_CLOSE_DELAY_MS);
+    },
+    [clearHoverCloseTimer, isPinnedExpanded]
+  );
+
+  const toggleMobileSheet = useCallback((trigger?: HTMLElement | null) => {
+    setIsMobileSheetOpen((prev) => {
+      if (!prev) {
+        lastFocusedRef.current =
+          trigger ??
+          (document.activeElement as HTMLElement | null) ??
+          badgeBtnRef.current ??
+          mobileTopTriggerRef.current;
+      }
+      return !prev;
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => clearHoverCloseTimer();
+  }, [clearHoverCloseTimer]);
 
   useEffect(() => {
     document.documentElement.classList.add("customer-no-scrollbar");
@@ -50,125 +189,240 @@ export default function Header({
     };
   }, []);
 
-  // Single rAF-throttled scroll + resize listener (zero layout thrashing, GPU-driven bar)
+  // Measure capsule frame width once on mount/resize and expose GPU transform CSS variables
   useEffect(() => {
-    let rafId = 0;
+    const frame = shellFrameRef.current;
+    if (!frame || typeof window === "undefined") return;
 
-    const updateScrollMetrics = () => {
-      rafId = 0;
-      const y = window.scrollY;
-      const maxScroll =
-        document.documentElement.scrollHeight - window.innerHeight;
-      const progress =
-        maxScroll > 0 ? Math.min(1, Math.max(0, y / maxScroll)) : 0;
+    const updateVars = () => {
+      const fullW = frame.clientWidth || 1024;
+      const isDesktop = window.innerWidth >= 640;
+      const compactW = isDesktop ? DESKTOP_COMPACT_W : MOBILE_COMPACT_W;
+      const capR = isDesktop ? DESKTOP_CAP_R : MOBILE_CAP_R;
+      const dx = Math.max(0, (fullW - compactW) / 2);
+      const midExpanded = Math.max(1, fullW - 2 * capR + 2);
+      const midCompact = Math.max(1, compactW - 2 * capR + 2);
+      const midScale = Math.min(1, midCompact / midExpanded);
+      const logoPadExpanded =
+        window.innerWidth >= 1024 ? 24 : window.innerWidth >= 640 ? 16 : 14;
+      const logoPadCompact = isDesktop ? 14 : 12;
+      const logoDx = Math.max(0, dx + logoPadCompact - logoPadExpanded);
 
-      if (progressBarRef.current) {
-        progressBarRef.current.style.transform = `scaleX(${progress})`;
-      }
-      if (mobileProgressBarRef.current) {
-        mobileProgressBarRef.current.style.transform = `scaleX(${progress})`;
-      }
-
-      const nextScrolled = y > 96;
-      if (nextScrolled !== scrolledRef.current) {
-        scrolledRef.current = nextScrolled;
-        setIsScrolled(nextScrolled);
-      }
-
-      const nextShowProgress = y > 24;
-      if (nextShowProgress !== showProgressRef.current) {
-        showProgressRef.current = nextShowProgress;
-        setShowProgress(nextShowProgress);
-      }
-
-      const nextShowBackToTop = y > 360;
-      if (nextShowBackToTop !== showBackToTopRef.current) {
-        showBackToTopRef.current = nextShowBackToTop;
-        setShowBackToTop(nextShowBackToTop);
-      }
-
-      if (!nextScrolled && pathname === "/") {
-        setActiveSection("hero");
-      }
+      frame.style.setProperty("--pill-dx", `${dx.toFixed(2)}px`);
+      frame.style.setProperty("--pill-mid-scale", midScale.toFixed(5));
+      frame.style.setProperty("--pill-logo-dx", `${logoDx.toFixed(2)}px`);
+      frame.style.setProperty(
+        "--pill-compact-inset",
+        `${(dx + logoPadCompact).toFixed(2)}px`
+      );
     };
 
-    const scheduleUpdate = () => {
-      if (rafId !== 0) return;
-      rafId = requestAnimationFrame(updateScrollMetrics);
-    };
-
-    rafId = requestAnimationFrame(updateScrollMetrics);
-    window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate, { passive: true });
+    updateVars();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(updateVars);
+      ro.observe(frame);
+    } else {
+      window.addEventListener("resize", updateVars, { passive: true });
+    }
     return () => {
-      if (rafId !== 0) cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleUpdate);
+      ro?.disconnect();
+      window.removeEventListener("resize", updateVars);
     };
-  }, [pathname]);
+  }, []);
 
-  const scrollToTop = () => {
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({
-      top: 0,
-      behavior: prefersReducedMotion ? "auto" : "smooth",
-    });
-  };
-
-  // IntersectionObserver scroll-spy (zero offsetTop / getBoundingClientRect calls on scroll)
+  // Fast 3-stage scroll transitions driven by shared zero-thrash scrollEngine
   useEffect(() => {
-    if (pathname !== "/" || typeof IntersectionObserver === "undefined") return;
+    return subscribeScrollProgress(({ y, progress }) => {
+      lastProgressRef.current = progress;
 
-    const sectionOrder: SectionKey[] = hasArticles
-      ? ["hero", "about", "menu", "artikel", "lokasi"]
-      : ["hero", "about", "menu", "lokasi"];
+      if (badgeRingRef.current) {
+        const offset = 100 * (1 - progress);
+        badgeRingRef.current.style.strokeDashoffset = offset.toFixed(2);
+      }
+      if (capsuleProgressRef.current) {
+        capsuleProgressRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
+      }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (window.scrollY <= 96) {
-          setActiveSection("hero");
-          return;
+      let nextStage: NavStage;
+      if (!isHome) {
+        nextStage = y > 140 ? "compact" : "capsule";
+      } else if (y <= 48) {
+        nextStage = "top";
+      } else if (y <= 460) {
+        nextStage = "capsule";
+      } else {
+        nextStage = "compact";
+      }
+
+      if (nextStage !== stageRef.current) {
+        stageRef.current = nextStage;
+        setNavStage(nextStage);
+        if (nextStage !== "compact") {
+          clearHoverCloseTimer();
+          setIsHoverExpanded(false);
+          setIsPinnedExpanded(false);
         }
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const id = entry.target.id as SectionKey;
-            if (sectionOrder.includes(id)) {
-              setActiveSection(id);
+      }
+
+      const nextBackToTop = y > 460;
+      if (nextBackToTop !== backToTopRef.current) {
+        backToTopRef.current = nextBackToTop;
+        setShowBackToTop(nextBackToTop);
+      }
+
+      if (isHome) {
+        if (y <= 48) {
+          if (activeSectionRef.current !== "hero") {
+            activeSectionRef.current = "hero";
+            setActiveSection("hero");
+          }
+        } else if (sectionOffsetsRef.current.length > 0) {
+          const offsets = sectionOffsetsRef.current;
+          const marker = y + 320;
+          let matched: SectionKey = offsets[0].key;
+          for (let i = 0; i < offsets.length; i += 1) {
+            if (offsets[i].top <= marker) {
+              matched = offsets[i].key;
             }
           }
+          if (matched !== activeSectionRef.current) {
+            activeSectionRef.current = matched;
+            setActiveSection(matched);
+          }
         }
-      },
-      {
-        rootMargin: "-22% 0px -60% 0px",
-        threshold: 0,
       }
-    );
+    });
+  }, [isHome, clearHoverCloseTimer]);
 
-    for (const id of sectionOrder) {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
+  // Sync SVG progress offset and inert states whenever expansion changes
+  useEffect(() => {
+    if (badgeRingRef.current) {
+      badgeRingRef.current.style.strokeDashoffset = (
+        100 *
+        (1 - lastProgressRef.current)
+      ).toFixed(2);
+    }
+    if (capsuleProgressRef.current) {
+      capsuleProgressRef.current.style.transform = `scaleX(${lastProgressRef.current.toFixed(4)})`;
+    }
+    if (wideControlsRef.current) {
+      (wideControlsRef.current as HTMLElement & { inert: boolean }).inert =
+        isCompactCollapsed;
+    }
+    if (badgeBtnRef.current) {
+      (badgeBtnRef.current as HTMLElement & { inert: boolean }).inert =
+        !isCompactCollapsed;
+    }
+  }, [isCompactCollapsed, navStage]);
+
+  // Deterministic unstuck document-offset scroll-spy (immune to position: sticky!)
+  useEffect(() => {
+    if (!isHome || typeof window === "undefined") return;
+
+    const sectionOrder: SectionKey[] = navLinks.map((item) => item.key);
+
+    const measureOffsets = () => {
+      const scrollY = window.scrollY || 0;
+      const stickyNodes =
+        document.querySelectorAll<HTMLElement>("[data-sticky-stack]");
+      const saved: Array<[HTMLElement, string, string]> = [];
+      stickyNodes.forEach((node) => {
+        saved.push([node, node.style.position, node.style.top]);
+        node.style.position = "relative";
+        node.style.top = "0px";
+      });
+
+      const nextOffsets: Array<{ key: SectionKey; top: number }> = [];
+      try {
+        for (const key of sectionOrder) {
+          const el = document.getElementById(key);
+          if (el) {
+            nextOffsets.push({
+              key,
+              top: el.getBoundingClientRect().top + scrollY,
+            });
+          }
+        }
+      } finally {
+        for (let i = 0; i < saved.length; i += 1) {
+          saved[i][0].style.position = saved[i][1];
+          saved[i][0].style.top = saved[i][2];
+        }
+      }
+
+      sectionOffsetsRef.current = nextOffsets;
+      if (scrollY <= 48) {
+        if (activeSectionRef.current !== "hero") {
+          activeSectionRef.current = "hero";
+          setActiveSection("hero");
+        }
+      } else if (nextOffsets.length > 0) {
+        const marker = scrollY + 320;
+        let matched: SectionKey = nextOffsets[0].key;
+        for (let i = 0; i < nextOffsets.length; i += 1) {
+          if (nextOffsets[i].top <= marker) {
+            matched = nextOffsets[i].key;
+          }
+        }
+        if (matched !== activeSectionRef.current) {
+          activeSectionRef.current = matched;
+          setActiveSection(matched);
+        }
+      }
+    };
+
+    measureOffsets();
+    window.addEventListener("resize", measureOffsets, { passive: true });
+    window.addEventListener("load", measureOffsets, { passive: true });
+
+    let ro: ResizeObserver | null = null;
+    let roTimer: ReturnType<typeof setTimeout> | null = null;
+    if (typeof ResizeObserver !== "undefined" && document.body) {
+      ro = new ResizeObserver(() => {
+        if (roTimer) return;
+        roTimer = setTimeout(() => {
+          roTimer = null;
+          measureOffsets();
+        }, 180);
+      });
+      ro.observe(document.body);
     }
 
-    return () => observer.disconnect();
-  }, [hasArticles, pathname]);
+    return () => {
+      if (roTimer) clearTimeout(roTimer);
+      ro?.disconnect();
+      window.removeEventListener("resize", measureOffsets);
+      window.removeEventListener("load", measureOffsets);
+    };
+  }, [isHome, navLinks]);
 
+  // Keep closed Mobile Floating Pocket Sheet completely inert for assistive tech & keyboard
   useEffect(() => {
-    if (!isMenuOpen) return;
+    if (mobileSheetOverlayRef.current) {
+      (mobileSheetOverlayRef.current as HTMLElement & { inert: boolean }).inert =
+        !isMobileSheetOpen;
+    }
+  }, [isMobileSheetOpen]);
+
+  // Collapse expanded desktop capsule on Escape / outside click
+  useEffect(() => {
+    if (!isExpandedFromCompact || navStage !== "compact") return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setIsMenuOpen(false);
+        event.preventDefault();
+        collapseCompact();
+        requestAnimationFrame(() => badgeBtnRef.current?.focus());
       }
     };
 
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
       if (
-        headerRef.current &&
-        !headerRef.current.contains(event.target as Node)
+        shellFrameRef.current &&
+        !shellFrameRef.current.contains(event.target as Node)
       ) {
-        setIsMenuOpen(false);
+        collapseCompact();
       }
     };
 
@@ -180,232 +434,591 @@ export default function Header({
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("touchstart", handlePointerDown);
     };
-  }, [isMenuOpen]);
+  }, [isExpandedFromCompact, navStage, collapseCompact]);
 
-  const useCapsule = isScrolled || !isHome;
-  const effectiveActive: SectionKey | "" =
-    pathname.startsWith("/artikel") && hasArticles
-      ? "artikel"
-      : isHome
-        ? activeSection
-        : "";
+  // Focus trap + Escape + focus return for mobile Floating Editorial Pocket Sheet
+  useEffect(() => {
+    if (!isMobileSheetOpen) return;
 
-  const navLinks: Array<{ key: SectionKey; label: string; href: string }> = [
-    { key: "hero", label: "Beranda", href: "/#hero" },
-    { key: "about", label: "Tentang Kami", href: "/#about" },
-    { key: "menu", label: "Menu", href: "/#menu" },
-    ...(hasArticles
-      ? [{ key: "artikel" as const, label: "Artikel", href: "/#artikel" }]
-      : []),
-    { key: "lokasi", label: "Lokasi", href: "/#lokasi" },
-  ];
+    const prevOverflow = document.body.style.overflow;
+    const triggerSnapshot = badgeBtnRef.current ?? mobileTopTriggerRef.current;
+    document.body.style.overflow = "hidden";
+
+    const focusRaf = requestAnimationFrame(() => {
+      closeSheetBtnRef.current?.focus();
+    });
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setIsMobileSheetOpen(false);
+        return;
+      }
+
+      if (event.key !== "Tab" || !sheetRef.current) return;
+      const focusable = sheetRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (event.shiftKey) {
+        if (
+          document.activeElement === first ||
+          !sheetRef.current.contains(document.activeElement)
+        ) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (
+        document.activeElement === last ||
+        !sheetRef.current.contains(document.activeElement)
+      ) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      cancelAnimationFrame(focusRaf);
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+      const returnTarget = lastFocusedRef.current ?? triggerSnapshot;
+      if (returnTarget && document.body.contains(returnTarget)) {
+        returnTarget.focus();
+      }
+    };
+  }, [isMobileSheetOpen]);
+
+  const scrollToTop = () => {
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  };
+
+  // Pure GPU transform values (ZERO width / height / padding animation!)
+  const leftCapTransform = isCompactCollapsed
+    ? "translate3d(var(--pill-dx, 428px), 0, 0)"
+    : "translate3d(0, 0, 0)";
+  const rightCapTransform = isCompactCollapsed
+    ? "translate3d(calc(var(--pill-dx, 428px) * -1), 0, 0)"
+    : "translate3d(0, 0, 0)";
+  const middleTransform = isCompactCollapsed
+    ? "scaleX(var(--pill-mid-scale, 0.1175))"
+    : "scaleX(1)";
+  const logoTransform = isCompactCollapsed
+    ? "translate3d(var(--pill-logo-dx, 418px), 0, 0)"
+    : "translate3d(0, 0, 0)";
+
+  const gpuEase = "duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)]";
 
   return (
     <>
-      {isMenuOpen && (
+      <header className="focus-ring-dark pointer-events-none fixed inset-x-0 top-0 z-[80]">
+        {/* Subtle top gradient scrim visible only at top hero stage */}
         <div
           aria-hidden="true"
-          onClick={() => setIsMenuOpen(false)}
-          className="fixed inset-0 z-40 bg-[#120702]/65 md:hidden"
+          className={`pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#170B04]/90 via-[#170B04]/45 to-transparent transition-opacity duration-300 motion-reduce:transition-none ${
+            navStage === "top" ? "opacity-100" : "opacity-0"
+          }`}
         />
-      )}
 
-      <header
-        ref={headerRef}
-        className={`fixed top-0 left-0 right-0 z-50 transition-[padding,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          useCapsule
-            ? "pt-3 sm:pt-4 px-3 sm:px-6"
-            : "bg-gradient-to-b from-[#170B04]/90 via-[#170B04]/45 to-transparent py-4 sm:py-5 px-4 sm:px-6 md:px-10"
-        }`}
-      >
-      <div
-        className={`relative mx-auto flex items-center justify-between gap-4 overflow-hidden transition-[max-width,padding,border-radius,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          useCapsule
-            ? "max-w-5xl rounded-full bg-[#1C0D05]/96 border border-amber-300/20 shadow-[0_14px_40px_-10px_rgba(23,11,4,0.65)] px-4 sm:px-7 py-2.5"
-            : "max-w-7xl"
-        }`}
-      >
-        {/* LOGO */}
-        <Link
-          href="/"
-          onClick={() => setIsMenuOpen(false)}
-          className="flex items-center group transition-transform duration-200 hover:scale-[1.03] shrink-0"
-        >
-          <Image
-            src={content.logoUrl || "/logo.png"}
-            alt={content.storeName}
-            width={160}
-            height={50}
-            className={`object-contain w-auto drop-shadow-md transition-[height] duration-300 ${
-              useCapsule ? "h-8 sm:h-9" : "h-10 sm:h-12"
-            }`}
-            priority
-          />
-        </Link>
-
-        {/* NAVIGASI UTAMA DESKTOP */}
-        <nav
-          aria-label="Navigasi utama"
-          className="hidden md:flex items-center gap-4 lg:gap-8 text-[13px] lg:text-[14px] font-medium tracking-wide text-amber-50/90"
-        >
-          {navLinks.map((item) => {
-            const isActive = effectiveActive === item.key;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                className={`relative whitespace-nowrap py-2 lg:py-1 transition-colors after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1.5px] after:bg-[#F2C879] after:rounded-full after:transition-[width] after:duration-300 ${
-                  isActive
-                    ? "text-[#F2C879] font-semibold after:w-full"
-                    : "hover:text-amber-300 after:w-0 hover:after:w-full"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* TOMBOL PESAN SEKARANG DESKTOP */}
-        <div className="hidden md:flex items-center gap-2.5 shrink-0">
-          <a
-            href={waUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`inline-flex whitespace-nowrap items-center gap-2 rounded-full bg-[#FFF8E7] hover:bg-white text-[#2A1508] font-bold shadow-md shadow-black/20 border border-[#E8D2B0] transition-[transform,background-color,padding] duration-200 hover:-translate-y-0.5 active:scale-95 ${
-              useCapsule ? "px-4 py-2 text-xs" : "px-5 py-2.5 text-xs lg:text-sm"
+        {/* ============================================================
+            100% GPU COMPOSITOR 3-PART MORPHING CAPSULE
+            Zero width/height/padding animation: ONLY translate3d, scaleX, opacity!
+            Desktop hover opens compact badge smoothly; click pins it open.
+            ============================================================ */}
+        <div className="relative flex justify-center px-3 pt-3 sm:px-6 sm:pt-4 md:px-10">
+          <div
+            ref={shellFrameRef}
+            data-nav-shell=""
+            data-nav-stage={isCompactCollapsed ? "compact" : navStage}
+            data-nav-expanded={isExpandedFromCompact ? "true" : "false"}
+            onPointerEnter={handleShellPointerEnter}
+            onPointerLeave={handleShellPointerLeave}
+            className={`group relative h-[52px] w-full max-w-[1024px] sm:h-[54px] ${
+              isCompactCollapsed ? "pointer-events-none" : "pointer-events-auto"
             }`}
           >
-            <svg className="w-3.5 h-3.5 fill-emerald-600 shrink-0" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.016-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232" />
-            </svg>
-            <span>Pesan Sekarang</span>
-          </a>
-        </div>
+            {/* True Rounded-Pill Shadow (Wide Capsule): opacity-only GPU fade, zero scaleX corner distortion */}
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 rounded-full shadow-[0_12px_28px_-8px_rgba(28,13,5,0.38),0_4px_10px_-3px_rgba(28,13,5,0.18)] transition-opacity motion-reduce:transition-none ${
+                isCapsuleVisual
+                  ? "opacity-100 duration-[220ms] delay-[140ms]"
+                  : "opacity-0 duration-[100ms]"
+              }`}
+            />
 
-        {/* HAMBURGER MOBILE */}
-        <button
-          onClick={() => setIsMenuOpen((prev) => !prev)}
-          type="button"
-          aria-label={isMenuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
-          aria-expanded={isMenuOpen}
-          aria-controls="mobile-navigation"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/10 border border-amber-300/20 text-amber-100 hover:bg-white/20 focus:outline-none md:hidden transition-colors cursor-pointer"
-        >
-          {isMenuOpen ? (
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path
+            {/* True Rounded-Pill Shadow (Compact Badge): exact pill silhouette matching 168x54 / 150x52 */}
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute left-1/2 top-0 h-full w-[150px] -translate-x-1/2 rounded-full shadow-[0_10px_24px_-6px_rgba(28,13,5,0.42),0_3px_8px_-2px_rgba(28,13,5,0.2)] transition-opacity motion-reduce:transition-none sm:w-[168px] ${
+                isCompactCollapsed
+                  ? "opacity-100 duration-[220ms] delay-[180ms]"
+                  : "opacity-0 duration-[90ms]"
+              }`}
+            />
+
+            {/* 3-Part GPU Pill Surface (zero seam, crisp 1px borders at every frame) */}
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none ${
+                navStage === "top" ? "opacity-0" : "opacity-100"
+              }`}
+            >
+              {/* Middle Strip (scaleX only; border-y stays crisp 1px!) */}
+              <div
+                style={{ transform: middleTransform }}
+                className={`absolute inset-y-0 left-[25px] right-[25px] origin-center border-y border-[#D9A45B]/35 bg-[#1C0D05] will-change-transform transition-transform ${gpuEase} motion-reduce:transition-none sm:left-[26px] sm:right-[26px]`}
+              />
+              {/* Left Rounded End-Cap (translate3d only!) */}
+              <div
+                style={{ transform: leftCapTransform }}
+                className={`absolute inset-y-0 left-0 z-10 w-[26px] rounded-l-full border-y border-l border-[#D9A45B]/35 bg-[#1C0D05] will-change-transform transition-[transform,border-color] ${gpuEase} motion-reduce:transition-none sm:w-[27px] ${
+                  isCompactCollapsed ? "group-hover:border-[#F2C879]/75" : ""
+                }`}
+              />
+              {/* Right Rounded End-Cap (translate3d only!) */}
+              <div
+                style={{ transform: rightCapTransform }}
+                className={`absolute inset-y-0 right-0 z-10 w-[26px] rounded-r-full border-y border-r border-[#D9A45B]/35 bg-[#1C0D05] will-change-transform transition-[transform,border-color] ${gpuEase} motion-reduce:transition-none sm:w-[27px] ${
+                  isCompactCollapsed ? "group-hover:border-[#F2C879]/75" : ""
+                }`}
+              />
+            </div>
+
+            {/* Fixed-Size Perimeter Contour SVG Progress Border (never stretched!) */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 168 54"
+              className={`pointer-events-none absolute left-1/2 top-1/2 z-20 h-[52px] w-[150px] -translate-x-1/2 -translate-y-1/2 transition-opacity motion-reduce:transition-none sm:h-[54px] sm:w-[168px] ${
+                isCompactCollapsed
+                  ? "opacity-100 duration-[240ms] delay-[200ms]"
+                  : "opacity-0 duration-[80ms]"
+              }`}
+            >
+              <rect
+                x="1.5"
+                y="1.5"
+                width="165"
+                height="51"
+                rx="25.5"
+                ry="25.5"
+                fill="none"
+                stroke="rgba(242, 200, 121, 0.14)"
+                strokeWidth="1.5"
+              />
+              <rect
+                ref={badgeRingRef}
+                x="1.5"
+                y="1.5"
+                width="165"
+                height="51"
+                rx="25.5"
+                ry="25.5"
+                pathLength={100}
+                fill="none"
+                stroke="#F2C879"
+                strokeWidth="2.4"
                 strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M6 18L18 6M6 6l12 12"
+                strokeDasharray="100"
+                strokeDashoffset="100"
               />
             </svg>
-          ) : (
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M4 6h16M4 12h16M4 18h16"
+
+            {/* Slim GPU Scroll Progress Hairline inside expanded capsule */}
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-x-7 bottom-0 z-20 h-[2px] overflow-hidden rounded-full bg-white/10 transition-opacity motion-reduce:transition-none ${
+                isCapsuleVisual
+                  ? "opacity-100 duration-[240ms] delay-[160ms]"
+                  : "opacity-0 duration-[90ms]"
+              }`}
+            >
+              <div
+                ref={capsuleProgressRef}
+                style={{ transform: "scaleX(0)" }}
+                className="h-full w-full origin-left bg-gradient-to-r from-[#B84E10] to-[#F2C879] will-change-transform"
               />
-            </svg>
-          )}
-        </button>
-        {/* MOBILE/TABLET INTEGRATED CAPSULE PROGRESS INDICATOR */}
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-x-5 bottom-0 h-[2px] overflow-hidden rounded-full bg-[#D9A45B]/15 transition-opacity duration-300 lg:hidden ${
-            showProgress && !isMenuOpen ? "opacity-100" : "opacity-0"
-          }`}
-        >
-          <div
-            ref={mobileProgressBarRef}
-            style={{ transform: "scaleX(0)" }}
-            className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#A8451A] via-[#D9A45B] to-[#FFF1C7] will-change-transform"
-          />
-        </div>
-      </div>
+            </div>
 
-      {/* DESKTOP ULTRA-THIN SCROLL PROGRESS INDICATOR DIRECTLY BELOW NAVBAR */}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none mx-auto mt-1.5 hidden w-full transition-opacity duration-300 lg:block ${
-          useCapsule ? "max-w-5xl px-8 sm:px-11" : "max-w-7xl px-1"
-        } ${showProgress ? "opacity-100" : "opacity-0"}`}
-      >
-        <div className="h-[2px] w-full overflow-hidden rounded-full bg-[#D9A45B]/15">
-          <div
-            ref={progressBarRef}
-            style={{ transform: "scaleX(0)" }}
-            className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#A8451A] via-[#D9A45B] to-[#FFF1C7] shadow-[0_0_8px_rgba(242,200,121,0.45)] will-change-transform"
-          />
-        </div>
-      </div>
-
-      {/* DROPDOWN MOBILE */}
-      {isMenuOpen && (
-        <div
-          id="mobile-navigation"
-          className={`md:hidden mx-auto max-h-[calc(100svh-5.5rem)] overflow-y-auto bg-[#1C0D05]/98 border border-amber-300/20 px-5 pt-4 pb-5 shadow-2xl ${
-            useCapsule ? "max-w-5xl mt-2.5 rounded-[1.5rem]" : "mt-3 rounded-[1.5rem]"
-          }`}
-        >
-          <ul className="flex flex-col gap-1 font-medium text-amber-50 text-sm">
-            {navLinks.map((item) => {
-              const isActive = effectiveActive === item.key;
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={() => setIsMenuOpen(false)}
-                    className={`flex items-center justify-between py-2.5 px-3.5 rounded-xl transition-colors ${
-                      isActive
-                        ? "bg-amber-400/15 text-[#F2C879] font-semibold"
-                        : "hover:bg-white/10 text-amber-50/90"
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    {isActive && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#F2C879]" aria-hidden="true" />
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-            <li className="pt-2.5">
-              <a
-                href={waUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setIsMenuOpen(false)}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FFF8E7] py-3 text-sm font-bold text-[#2A1508] shadow-md hover:bg-white transition-colors"
+            {/* SINGLE PERSISTENT LOGO (glides strictly via GPU translate3d!) */}
+            <div
+              style={{ transform: logoTransform }}
+              className={`absolute inset-y-0 left-3.5 z-30 flex items-center will-change-transform transition-transform ${gpuEase} motion-reduce:transition-none sm:left-4 lg:left-6 ${
+                isCompactCollapsed ? "pointer-events-none" : ""
+              }`}
+            >
+              <Link
+                href="/"
+                onClick={closeAllMenus}
+                tabIndex={isCompactCollapsed ? -1 : 0}
+                aria-hidden={isCompactCollapsed || undefined}
+                aria-label={`Beranda ${content.storeName}`}
+                className="flex shrink-0 items-center transition-transform duration-200 hover:scale-[1.03]"
               >
-                <svg className="w-4 h-4 fill-emerald-600 shrink-0" viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.016-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232" />
-                </svg>
-                <span>Pesan Sekarang via WhatsApp</span>
-              </a>
-            </li>
-          </ul>
+                <Image
+                  src={content.logoUrl || "/logo.png"}
+                  alt={content.storeName}
+                  width={160}
+                  height={50}
+                  className="h-8 w-auto object-contain sm:h-9"
+                  priority
+                />
+              </Link>
+            </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-amber-400/15 pt-3 text-[11px] text-amber-200/70">
-            <span className="tabular-nums font-medium">{content.whatsappDisplay}</span>
-            <span className="tabular-nums">{mobileHoursText}</span>
+            {/* WIDE CONTROLS ROW (pure GPU opacity + scale3d, never wraps or crushes!) */}
+            <div
+              ref={wideControlsRef}
+              className={`absolute inset-0 z-20 flex items-center justify-end px-3.5 sm:px-4 lg:px-6 will-change-[opacity,transform] transition-[opacity,transform] motion-reduce:transition-none ${
+                isCompactCollapsed
+                  ? "pointer-events-none scale-[0.96] opacity-0 duration-[150ms] ease-out"
+                  : "pointer-events-auto scale-100 opacity-100 duration-[280ms] delay-[130ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+              }`}
+            >
+              {/* Desktop spacer for logo slot */}
+              <span
+                aria-hidden="true"
+                className="hidden shrink-0 md:block md:w-[86px] lg:w-[136px]"
+              />
+
+              {/* Desktop Navigation Links */}
+              <nav
+                aria-label="Navigasi utama"
+                className="mx-auto hidden items-center whitespace-nowrap font-medium tracking-wide text-[#FFF9F0] md:flex md:gap-3 md:text-[12px] lg:gap-7 lg:text-[14px]"
+              >
+                {navLinks.map((item) => {
+                  const isActive = effectiveActive === item.key;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={collapseCompact}
+                      aria-current={isActive ? "location" : undefined}
+                      className={`group/link relative whitespace-nowrap py-1.5 transition-colors ${
+                        isActive
+                          ? "font-semibold text-[#F2C879]"
+                          : "text-[#FDEBD0] hover:text-[#FFF9F0]"
+                      }`}
+                    >
+                      <KineticTextSwap>{item.label}</KineticTextSwap>
+                      <span
+                        aria-hidden="true"
+                        className={`absolute inset-x-0 bottom-0 h-[1.5px] origin-left rounded-full bg-[#F2C879] transition-transform duration-300 ${
+                          isActive
+                            ? "scale-x-100"
+                            : "scale-x-0 group-hover/link:scale-x-100"
+                        }`}
+                      />
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              {/* Desktop CTAs */}
+              <div className="hidden shrink-0 items-center gap-1.5 md:flex lg:gap-2">
+                <Link
+                  href="/cart"
+                  onClick={collapseCompact}
+                  className="inline-flex min-h-[38px] items-center justify-center whitespace-nowrap rounded-full border border-[#D9A45B]/35 bg-[#1C0D05]/75 px-3 text-[11px] font-semibold text-[#FFF9F0] transition-colors hover:border-[#F2C879] hover:bg-[#2A1508] lg:px-3.5 lg:text-xs"
+                >
+                  Pesan Mandiri
+                </Link>
+                <a
+                  href={waUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={collapseCompact}
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#E8D2B0] bg-[#FFF8E7] px-3 text-[11px] font-bold text-[#1C0D05] transition-colors hover:bg-white lg:px-4 lg:text-xs"
+                >
+                  <svg
+                    className="h-3.5 w-3.5 shrink-0 fill-[#15803D]"
+                    viewBox="0 0 16 16"
+                    aria-hidden="true"
+                  >
+                    <path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.016-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232" />
+                  </svg>
+                  <span>Pesan Sekarang</span>
+                </a>
+
+                {navStage === "compact" && isPinnedExpanded && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      collapseCompact();
+                      requestAnimationFrame(() => badgeBtnRef.current?.focus());
+                    }}
+                    aria-label="Perkecil kembali menjadi logo"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-[#FDEBD0] transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <svg
+                      className="h-4 w-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M6 18L18 6M6 6l12 12"
+                      />
+                    </svg>
+                  </button>
+                )}
+              </div>
+
+              {/* Mobile Hamburger-Free Interactive Chapter Pill Trigger */}
+              <button
+                ref={mobileTopTriggerRef}
+                type="button"
+                onClick={(e) => toggleMobileSheet(e.currentTarget)}
+                aria-label="Buka navigasi halaman"
+                aria-expanded={isMobileSheetOpen}
+                aria-controls="mobile-nav-sheet"
+                className="inline-flex min-h-[42px] max-w-[196px] shrink-0 items-center gap-2 rounded-full border border-[#D9A45B]/40 bg-[#2A1508]/92 px-3.5 text-xs font-bold text-[#FFF9F0] transition-colors hover:border-[#F2C879] active:scale-[0.97] md:hidden"
+              >
+                <span className="font-display text-[11px] font-bold tabular-nums text-[#F2C879]">
+                  {activeNavItem.index}
+                </span>
+                <span className="min-w-0 truncate">{activeNavItem.label}</span>
+                <svg
+                  className={`h-3.5 w-3.5 shrink-0 text-[#F2C879] transition-transform duration-200 ${
+                    isMobileSheetOpen ? "rotate-180" : "rotate-0"
+                  }`}
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5.5 7.5 10 12l4.5-4.5" />
+                </svg>
+              </button>
+            </div>
+
+            {/* COMPACT RIGHT INDICATOR (sits inside fixed compact center zone) */}
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute left-1/2 top-1/2 z-30 flex w-[150px] -translate-x-1/2 -translate-y-1/2 items-center justify-end pr-3 transition-[opacity,transform] motion-reduce:transition-none sm:w-[168px] sm:pr-3.5 ${
+                isCompactCollapsed
+                  ? "translate-y-[-50%] opacity-100 duration-[240ms] delay-[190ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  : "translate-y-[-46%] opacity-0 duration-[90ms] ease-out"
+              }`}
+            >
+              <span className="mr-2 h-5 w-px shrink-0 bg-[#D9A45B]/30 sm:mr-2.5" />
+              <span className="flex shrink-0 items-center gap-0.5 text-[#F2C879]">
+                <span className="font-display text-[11px] font-bold tabular-nums">
+                  {activeNavItem.index}
+                </span>
+                <svg
+                  className={`h-3 w-3 transition-transform duration-200 ${
+                    isMobileSheetOpen ? "rotate-180" : "rotate-0"
+                  }`}
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M5.5 7.5 10 12l4.5-4.5" />
+                </svg>
+              </span>
+            </div>
+
+            {/* COMPACT HIT TARGET (hover opens on desktop; click pins desktop / opens mobile sheet) */}
+            <button
+              ref={badgeBtnRef}
+              type="button"
+              tabIndex={isCompactCollapsed ? 0 : -1}
+              aria-hidden={!isCompactCollapsed || undefined}
+              onPointerEnter={handleHoverEnter}
+              onClick={(e) => {
+                if (typeof window !== "undefined" && window.innerWidth < 768) {
+                  toggleMobileSheet(e.currentTarget);
+                } else {
+                  clearHoverCloseTimer();
+                  setIsPinnedExpanded(true);
+                  setIsHoverExpanded(true);
+                }
+              }}
+              aria-label={`Buka menu navigasi ${content.storeName}`}
+              aria-expanded={isExpandedFromCompact || isMobileSheetOpen}
+              aria-controls={isMobileSheetOpen ? "mobile-nav-sheet" : undefined}
+              className={`absolute left-1/2 top-0 z-40 h-full w-[150px] -translate-x-1/2 rounded-full sm:w-[168px] ${
+                isCompactCollapsed ? "pointer-events-auto" : "pointer-events-none"
+              }`}
+            />
           </div>
         </div>
-      )}
       </header>
 
-      {/* INSTANT BACK-TO-TOP BUTTON ALIGNED ABOVE FLOATING WHATSAPP */}
+      {/* ================================================================
+          MOBILE FLOATING EDITORIAL POCKET SHEET (Zero Hamburger / Zero Sidebar)
+          ================================================================ */}
+      <div
+        ref={mobileSheetOverlayRef}
+        className={`fixed inset-0 z-[90] transition-opacity duration-[250ms] md:hidden ${
+          isMobileSheetOpen
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0"
+        }`}
+        aria-hidden={!isMobileSheetOpen}
+      >
+        <div
+          onClick={closeAllMenus}
+          className="fixed inset-0 bg-[#120702]/65"
+        />
+
+        <div
+          ref={sheetRef}
+          id="mobile-nav-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu navigasi halaman"
+          className={`focus-ring-dark fixed inset-x-3 top-[70px] mx-auto max-h-[calc(100dvh-86px)] w-auto max-w-[380px] origin-top overflow-y-auto rounded-[1.75rem] border border-[#D9A45B]/30 bg-[#170B04]/[0.98] p-4 text-[#FFF9F0] shadow-[0_24px_60px_-12px_rgba(12,5,1,0.85)] transition-[transform,opacity] duration-[320ms] ease-[cubic-bezier(0.34,1.25,0.64,1)] motion-reduce:transition-none ${
+            isMobileSheetOpen
+              ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
+              : "pointer-events-none -translate-y-3 scale-[0.92] opacity-0"
+          }`}
+        >
+          {/* Compact Header Row */}
+          <div className="flex items-center justify-between gap-3 border-b border-[#D9A45B]/20 pb-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Image
+                src={content.logoUrl || "/logo.png"}
+                alt={content.storeName}
+                width={84}
+                height={32}
+                className="h-7 w-auto shrink-0 object-contain"
+              />
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#F2C879]">
+                  Jelajah Halaman
+                </p>
+                <p className="truncate text-[11px] text-[#D8BC95]">
+                  {content.storeName}
+                </p>
+              </div>
+            </div>
+
+            <button
+              ref={closeSheetBtnRef}
+              type="button"
+              onClick={closeAllMenus}
+              aria-label="Tutup navigasi"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#D9A45B]/35 bg-[#2A1508]/80 text-[#FFF9F0] transition-colors hover:border-[#F2C879] hover:bg-[#3B1E0B]"
+            >
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+          </div>
+
+          {/* 2-Column Interactive Chapter Tile Grid */}
+          <nav aria-label="Daftar bagian halaman" className="mt-3">
+            <ul className="grid grid-cols-2 gap-2">
+              {navLinks.map((item) => {
+                const isActive = effectiveActive === item.key;
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={closeAllMenus}
+                      aria-current={isActive ? "location" : undefined}
+                      className={`flex min-h-[68px] flex-col justify-between rounded-2xl border px-3 py-2.5 transition-colors ${
+                        isActive
+                          ? "border-[#F2C879]/65 bg-[#2A1508] text-[#FFF9F0]"
+                          : "border-[#D9A45B]/20 bg-white/[0.04] text-[#FDEBD0] hover:border-[#D9A45B]/50 hover:bg-white/[0.08]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`font-display text-xs font-bold tabular-nums ${
+                            isActive ? "text-[#F2C879]" : "text-[#D8BC95]"
+                          }`}
+                        >
+                          {item.index}
+                        </span>
+                        {isActive && (
+                          <span className="rounded-md border border-[#F2C879]/40 bg-[#F2C879]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em] text-[#F2C879]">
+                            Aktif
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`mt-1 truncate font-display text-base leading-tight ${
+                          isActive ? "font-bold text-[#F2C879]" : "font-semibold"
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          {/* Split CTA Row */}
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Link
+              href="/cart"
+              onClick={closeAllMenus}
+              className="inline-flex min-h-[46px] items-center justify-center rounded-xl border border-[#D9A45B]/40 bg-[#2A1508] px-3 text-center text-xs font-bold text-[#FFF9F0] transition-colors hover:border-[#F2C879] hover:bg-[#3B1E0B]"
+            >
+              Pesan Mandiri
+            </Link>
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={closeAllMenus}
+              className="inline-flex min-h-[46px] items-center justify-center rounded-xl bg-[#FFF3DC] px-3 text-center text-xs font-bold text-[#1C0D05] transition-colors hover:bg-white"
+            >
+              Pesan via WA
+            </a>
+          </div>
+
+          {/* Compact Operational Footer Strip */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#D9A45B]/15 pt-2.5 text-[11px] text-[#D8BC95]">
+            <p className="font-semibold tabular-nums">{content.whatsappDisplay}</p>
+            <p className="tabular-nums">{mobileHoursText}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* BACK-TO-TOP BUTTON (above all stacked sections, cleanly above FloatingWhatsApp) */}
       <button
         type="button"
         onClick={scrollToTop}
         aria-label="Kembali ke atas"
         title="Kembali ke atas"
         tabIndex={showBackToTop ? 0 : -1}
-        className={`group fixed bottom-[76px] right-5 sm:bottom-[92px] sm:right-[30px] z-40 flex h-10 w-10 sm:h-11 sm:w-11 cursor-pointer items-center justify-center rounded-full border border-[#D9A45B]/35 bg-[#1C0D05]/95 text-[#F2C879] shadow-xl shadow-black/35 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#F2C879]/60 hover:bg-[#8B3E13] hover:text-white active:scale-95 ${
+        className={`focus-ring-dark group fixed bottom-[76px] right-4 z-[65] flex h-11 w-11 items-center justify-center rounded-full border border-[#D9A45B]/45 bg-[#170B04] text-[#F2C879] shadow-lg shadow-black/30 transition-[opacity,transform,background-color] duration-300 hover:-translate-y-0.5 hover:bg-[#8B3E13] hover:text-white active:scale-95 sm:bottom-[92px] sm:right-6 ${
           showBackToTop
             ? "pointer-events-auto translate-y-0 opacity-100"
             : "pointer-events-none translate-y-3 opacity-0"

@@ -5,14 +5,45 @@
 }
 
 html {
-  scroll-behavior: smooth;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   font-family: var(--font-sans);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Base interaction affordances & keyboard focus for customer editorial pages (R-32, R-39) */
+.customer-editorial :is(a[href], button:not(:disabled), summary, select:not(:disabled), [role="tab"]:not(:disabled)) {
+  cursor: pointer;
+}
+
+.customer-editorial :is(button:disabled, select:disabled, input:disabled) {
+  cursor: not-allowed;
+}
+
+.customer-editorial :is(a[href], button, summary, select, input, textarea, [role="tab"]):focus-visible {
+  outline: 2px solid #a8451a;
+  outline-offset: 2px;
+}
+
+/* Clean horizontal scroll-snap helper without ugly native scrollbar */
+.snap-scroll-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.snap-scroll-hide::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* Offset untuk navigasi scroll sticky navbar di Customer Landing Page */
 section[id] {
-  scroll-margin-top: 96px;
+  scroll-margin-top: 76px;
 }
 
 /* ==========================================================================
@@ -270,11 +301,22 @@ dialog[open] {
 }
 
 /* ==========================================================================
-   Editorial Culinary Typography & Smooth Grill Motion (Customer Landing Page)
+   Editorial Culinary Typography & Creative GPU Motion (Customer Landing Page)
+   "Warung Editorial & Charcoal Hearth"
    ========================================================================== */
 .customer-editorial {
   font-family: "DM Sans", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   font-feature-settings: "ss01", "cv02", "cv03";
+  --sate-paper: #fffbf5;
+  --sate-cream: #f7ebda;
+  --sate-card: #fffcf7;
+  --sate-card-warm: #fff9ee;
+  --sate-ink: #1c0d05;
+  --sate-espresso: #170b04;
+  --sate-bark: #5c4232;
+  --sate-terracotta: #8b3e13;
+  --sate-ember: #b84e10;
+  --sate-gold: #f2c879;
 }
 
 .font-display {
@@ -285,201 +327,6 @@ dialog[open] {
   font-family: "Great Vibes", "Segoe Script", cursive;
 }
 
-@keyframes hero-kenburns {
-  0% {
-    transform: scale(1) translate3d(0, 0, 0);
-  }
-  50% {
-    transform: scale(1.06) translate3d(-0.8%, -0.5%, 0);
-  }
-  100% {
-    transform: scale(1) translate3d(0, 0, 0);
-  }
-}
-
-@keyframes sate-flip {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  25% {
-    transform: translateY(-4px) rotate(-2deg);
-  }
-  50% {
-    transform: translateY(-2px) rotate(1.5deg);
-  }
-  75% {
-    transform: translateY(-5px) rotate(2.5deg);
-  }
-}
-
-@keyframes flame-flicker {
-  0%,
-  100% {
-    transform: scaleY(1) scaleX(1);
-    opacity: 0.9;
-  }
-  33% {
-    transform: scaleY(1.16) scaleX(0.94);
-    opacity: 1;
-  }
-  66% {
-    transform: scaleY(0.9) scaleX(1.06);
-    opacity: 0.78;
-  }
-}
-
-@keyframes smoke-rise {
-  0% {
-    transform: translate3d(0, 10px, 0) scale(0.85);
-    opacity: 0;
-  }
-  30% {
-    opacity: 0.55;
-  }
-  100% {
-    transform: translate3d(8px, -44px, 0) scale(1.45);
-    opacity: 0;
-  }
-}
-
-@keyframes ember-float {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.95;
-  }
-  100% {
-    transform: translate3d(-10px, -62px, 0) scale(0.3);
-    opacity: 0;
-  }
-}
-
-@keyframes marquee-scroll {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
-@keyframes intro-logo-in {
-  0% {
-    transform: scale(0.9) translateY(10px);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(1) translateY(0);
-    opacity: 1;
-  }
-}
-
-@keyframes curtain-lift {
-  0% {
-    transform: translateY(0);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-100%);
-    opacity: 0;
-  }
-}
-
-@keyframes intro-veil-dissolve {
-  0% {
-    opacity: 1;
-    transform: scale(1);
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.06);
-    filter: blur(6px);
-  }
-}
-
-@keyframes grill-ignite {
-  0% {
-    transform: scale(0.95);
-    opacity: 0.7;
-  }
-  50% {
-    transform: scale(1.08);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 0.95;
-  }
-}
-
-.animate-hero-kenburns {
-  animation: hero-kenburns 22s ease-in-out infinite;
-  will-change: transform;
-}
-
-.animate-sate-flip {
-  animation: sate-flip 2.4s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.animate-flame-flicker {
-  animation: flame-flicker 1.1s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: bottom center;
-}
-
-.animate-smoke-rise {
-  animation: smoke-rise 2.4s ease-out infinite;
-}
-
-.animate-ember-float {
-  animation: ember-float 2.2s ease-out infinite;
-}
-
-.animate-marquee-scroll {
-  animation: marquee-scroll 30s linear infinite;
-  will-change: transform;
-}
-
-.animate-marquee-scroll:hover {
-  animation-play-state: paused;
-}
-
-.animate-intro-logo-in {
-  animation: intro-logo-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.animate-curtain-lift {
-  animation: curtain-lift 0.75s cubic-bezier(0.77, 0, 0.175, 1) forwards;
-}
-
-.animate-intro-dissolve {
-  animation: intro-veil-dissolve 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.animate-grill-ignite {
-  animation: grill-ignite 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-/* ==========================================================================
-   Customer Landing — "Warung Editorial" Design Tokens & Utilities
-   ========================================================================== */
-.customer-editorial {
-  --sate-paper: #fffaf0;
-  --sate-cream: #fbf3e4;
-  --sate-cream-deep: #f6e8d3;
-  --sate-ink: #221006;
-  --sate-espresso: #1b0d05;
-  --sate-bark: #5c3a24;
-  --sate-terracotta: #a8451a;
-  --sate-ember: #b85b14;
-  --sate-gold: #d9a45b;
-}
-
 .paper-grain {
   background-image:
     radial-gradient(rgb(139 62 19 / 0.14) 0.75px, transparent 0.75px),
@@ -488,254 +335,101 @@ dialog[open] {
   background-size: 20px 20px;
 }
 
-.hairline-gold {
-  background-image: linear-gradient(
-    90deg,
-    transparent,
-    rgb(217 164 91 / 0.65),
-    transparent
-  );
+/* High-contrast focus ring override for dark charcoal regions */
+.focus-ring-dark :is(a[href], button, summary, select, input, textarea, [role="tab"]):focus-visible,
+.focus-ring-dark:focus-visible {
+  outline: 2px solid #f2c879;
+  outline-offset: 2px;
 }
 
-.customer-editorial :where(a, button, input, textarea, select):focus-visible {
-  outline: 2px solid var(--sate-ember);
-  outline-offset: 3px;
+/* Vertical slot-swap hover micro-interaction (21st.dev Elevate Navbar #26786) */
+.slot-swap-root {
+  position: relative;
+  display: inline-grid;
+  overflow: hidden;
+  vertical-align: bottom;
 }
 
-@keyframes ember-pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.7;
-    transform: scale(1.08);
-  }
-}
-
-@keyframes float-soft {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, -9px, 0);
-  }
-}
-
-@keyframes slow-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-ember-pulse {
-  animation: ember-pulse 5.5s ease-in-out infinite;
-}
-
-.animate-float-soft {
-  animation: float-soft 7s ease-in-out infinite;
-}
-
-.animate-slow-spin {
-  animation: slow-spin 42s linear infinite;
-}
-
-/* Kinetic Silhouette Motion-Blur Welcome Intro (Bounded Texture Size for 60fps Desktop) */
-@keyframes silhouette-glide-left {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(-160px, 0, 0);
-  }
-}
-
-@keyframes silhouette-glide-right {
-  0% {
-    transform: translate3d(-160px, 0, 0);
-  }
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes kinetic-whip-in-left {
-  0% {
-    opacity: 0;
-    transform: translate3d(-72px, 0, 0) skewX(-6deg) scaleX(1.06);
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) skewX(0deg) scaleX(1);
-  }
-}
-
-@keyframes kinetic-whip-in-right {
-  0% {
-    opacity: 0;
-    transform: translate3d(72px, 0, 0) skewX(6deg) scaleX(1.06);
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) skewX(0deg) scaleX(1);
-  }
-}
-
-@keyframes kinetic-echo-left {
-  0% {
-    opacity: 0.48;
-    transform: translate3d(-96px, 0, 0) scaleX(1.12);
-  }
-  55% {
-    opacity: 0.24;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) scaleX(1);
-  }
-}
-
-@keyframes kinetic-echo-right {
-  0% {
-    opacity: 0.48;
-    transform: translate3d(96px, 0, 0) scaleX(1.12);
-  }
-  55% {
-    opacity: 0.24;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) scaleX(1);
-  }
-}
-
-@keyframes kinetic-whip-out {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, -32px, 0) scaleY(1.12) scaleX(0.95);
-  }
-}
-
-@keyframes logo-motion-in {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 60px, 0) scaleY(1.16) scaleX(0.92);
-  }
-  72% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scaleY(1) scaleX(1);
-  }
-}
-
-@keyframes logo-pull-up {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scaleY(1) scaleX(1);
-  }
-  16% {
-    opacity: 1;
-    transform: translate3d(0, 8px, 0) scaleY(0.97) scaleX(1.02);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, -145px, 0) scaleY(1.24) scaleX(0.86);
-  }
-}
-
-@keyframes logo-echo-up {
-  0% {
-    opacity: 0.38;
-    transform: translate3d(0, 0, 0) scaleY(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, -185px, 0) scaleY(1.36) scaleX(0.84);
-  }
-}
-
-@keyframes curtain-pull-up {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(0, -108%, 0);
-  }
-}
-
-.animate-silhouette-glide-left {
-  animation: silhouette-glide-left 4s linear forwards;
+.slot-swap-primary,
+.slot-swap-clone {
+  grid-area: 1 / 1;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 
-.animate-silhouette-glide-right {
-  animation: silhouette-glide-right 4s linear forwards;
+.slot-swap-clone {
+  transform: translate3d(0, 108%, 0);
+}
+
+.group:hover .slot-swap-primary,
+.group:focus-visible .slot-swap-primary {
+  transform: translate3d(0, -108%, 0);
+}
+
+.group:hover .slot-swap-clone,
+.group:focus-visible .slot-swap-clone {
+  transform: translate3d(0, 0, 0);
+}
+
+/* Preloader curtain exit */
+@keyframes preloader-curtain-exit {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -106%, 0);
+  }
+}
+
+.preloader-curtain-exit {
+  animation: preloader-curtain-exit 680ms cubic-bezier(0.76, 0, 0.24, 1) forwards;
   will-change: transform;
 }
 
-.animate-kinetic-whip-in-left {
-  animation: kinetic-whip-in-left 0.68s cubic-bezier(0.16, 1, 0.3, 1) both;
+/* Subtle hero masked line reveal coordinated with preloader exit */
+@keyframes hero-line-reveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 105%, 0);
+    clip-path: inset(0 0 100% 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    clip-path: inset(0 0 0% 0);
+  }
+}
+
+.hero-line-clip {
+  display: block;
+  overflow: hidden;
+}
+
+.hero-line-reveal {
   will-change: transform, opacity;
 }
 
-.animate-kinetic-whip-in-right {
-  animation: kinetic-whip-in-right 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
+html[data-intro-stage="revealing"] .hero-line-reveal,
+html[data-intro-skip="1"] .hero-line-reveal {
+  animation: hero-line-reveal 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.animate-kinetic-echo-left {
-  animation: kinetic-echo-left 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
+html[data-intro-stage="revealing"] .hero-line-delay-1,
+html[data-intro-skip="1"] .hero-line-delay-1 {
+  animation-delay: 90ms;
 }
 
-.animate-kinetic-echo-right {
-  animation: kinetic-echo-right 0.76s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
+html[data-intro-stage="revealing"] .hero-line-delay-2,
+html[data-intro-skip="1"] .hero-line-delay-2 {
+  animation-delay: 180ms;
 }
 
-.animate-kinetic-whip-out {
-  animation: kinetic-whip-out 0.36s cubic-bezier(0.55, 0, 1, 0.45) forwards;
-  will-change: transform, opacity;
+html[data-intro-stage="revealing"] .hero-line-delay-3,
+html[data-intro-skip="1"] .hero-line-delay-3 {
+  animation-delay: 260ms;
 }
 
-.animate-logo-motion-in {
-  animation: logo-motion-in 0.68s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
-}
-
-.animate-logo-pull-up {
-  animation: logo-pull-up 0.54s cubic-bezier(0.6, 0, 0.9, 0.35) forwards;
-  will-change: transform, opacity;
-}
-
-.animate-logo-echo-up {
-  animation: logo-echo-up 0.62s cubic-bezier(0.5, 0, 0.85, 0.35) forwards;
-  will-change: transform, opacity;
-}
-
-.animate-curtain-pull-up {
-  animation: curtain-pull-up 0.76s cubic-bezier(0.76, 0, 0.24, 1) forwards;
-  will-change: transform;
-}
-
-/* Hide SSR intro overlay instantly for returning/reduced-motion visitors */
+/* Hide SSR preloader overlay instantly for returning or reduced-motion visitors */
 html[data-intro-skip="1"] [data-welcome-intro-overlay] {
   display: none !important;
 }
@@ -744,10 +438,10 @@ html:not([data-intro-skip="1"]):not([data-intro-stage="revealing"]):has([data-we
   overflow: hidden;
 }
 
-/* Bottom-to-Top Reveal Scoped Strictly to #hero (avoids multi-section 5500px VRAM spike) */
+/* Scoped hero rise reveal after preloader finishes */
 html:not([data-intro-skip="1"]):not([data-intro-stage="revealing"]):has([data-welcome-intro-overlay]) #hero {
-  transform: translate3d(0, 44px, 0);
-  opacity: 0.35;
+  transform: translate3d(0, 32px, 0);
+  opacity: 0.4;
   will-change: transform, opacity;
 }
 
@@ -755,36 +449,69 @@ html[data-intro-stage="revealing"] #hero {
   transform: translate3d(0, 0, 0);
   opacity: 1;
   transition:
-    transform 720ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 580ms ease-out;
+    transform 680ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 540ms ease-out;
+}
+
+/* Subtle panel crossfade for interactive tabs & previews */
+@keyframes panel-fade-up {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-panel-enter {
+  animation: panel-fade-up 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Auto-scroll countdown bar for unlimited MenuPreview carousel */
+@keyframes carousel-timer {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.animate-carousel-timer {
+  transform-origin: left center;
+  animation: carousel-timer 2600ms linear forwards;
+  will-change: transform;
+}
+
+.animate-carousel-timer.is-paused {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-ember-pulse,
-  .animate-float-soft,
-  .animate-slow-spin,
-  .animate-intro-logo-in,
-  .animate-grill-ignite,
-  .animate-intro-dissolve,
-  .animate-curtain-lift,
-  .animate-hero-kenburns,
-  .animate-sate-flip,
-  .animate-flame-flicker,
-  .animate-smoke-rise,
-  .animate-ember-float,
-  .animate-marquee-scroll,
-  .animate-silhouette-glide-left,
-  .animate-silhouette-glide-right,
-  .animate-kinetic-whip-in-left,
-  .animate-kinetic-whip-in-right,
-  .animate-kinetic-echo-left,
-  .animate-kinetic-echo-right,
-  .animate-kinetic-whip-out,
-  .animate-logo-motion-in,
-  .animate-logo-pull-up,
-  .animate-logo-echo-up,
-  .animate-curtain-pull-up {
+  .preloader-curtain-exit,
+  .hero-line-reveal,
+  .animate-panel-enter,
+  .animate-carousel-timer {
     animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+    clip-path: none !important;
+  }
+
+  .slot-swap-primary,
+  .slot-swap-clone {
+    transition: none !important;
+  }
+
+  .group:hover .slot-swap-primary,
+  .group:focus-visible .slot-swap-primary {
+    transform: none !important;
+  }
+
+  .slot-swap-clone {
+    display: none !important;
   }
 
   [data-welcome-intro-overlay] {

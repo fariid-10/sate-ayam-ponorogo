@@ -260,7 +260,7 @@ export const DEFAULT_CMS_DATA = {
         note: "Nikmati sate ayam bakar hangat langsung di tempat dengan suasana udara sejuk khas pegunungan Pacet.",
         mapsUrl: "https://maps.app.goo.gl/qQEKK8RTYV8iDsER6",
         mapsEmbedUrl:
-          "https://maps.google.com/maps?q=Pacet%2C%20Mojokerto%2C%20Jawa%20Timur&t=&z=16&ie=UTF8&iwloc=&output=embed",
+          "https://maps.google.com/maps?q=-7.6660651%2C112.5369799&t=&z=17&ie=UTF8&iwloc=&output=embed",
         waText:
           "Halo Mas Yudi, apakah lapak sate di Pacet malam ini buka? Saya berencana mampir.",
         isPrimary: true,
